@@ -52,6 +52,18 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew \
 
 No aparelho real: manter a tela awake durante `connectedDebugAndroidTest`, ou o ciclo LiveData da Activity pode ficar em `CREATED` e alguns testes de UI não serão entregues.
 
+## Keystore ativo nesta máquina
+
+- Local único: `~/.android/text3d-editor-release.jks`
+- Alias: `Text3DEditor`
+- Tipo: PKCS12, RSA 2048
+- Validade: 3650 dias
+- Permissões: keystore e `keystore.properties` em modo `0600`
+- SHA-256 do keystore: `7c68c2fae98a5727dc5ceaf29c63832b6ce5c324b5d6d9c9cb899d790dbd7726`
+- SHA-256 do APK assinado atual: `6da04943994d8ee18ecf86454a2dc1c34ef52b057e1612836f6063d39e3c079a`
+
+A senha não é armazenada neste documento e fica somente em `keystore.properties`.
+
 ## Checklist
 
 - [ ] `release.jks` protegido e com backup.
