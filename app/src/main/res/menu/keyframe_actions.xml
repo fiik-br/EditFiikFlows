@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/actionAddKeyframe"
+        android:title="@string/add_keyframe" />
+    <item
+        android:id="@+id/actionRemoveKeyframe"
+        android:title="@string/remove_keyframe" />
+</menu>

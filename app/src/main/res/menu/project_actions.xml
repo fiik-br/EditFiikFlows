@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/actionRenameProject"
+        android:title="@string/rename_project" />
+    <item
+        android:id="@+id/actionDuplicateProject"
+        android:title="@string/duplicate_project" />
+    <item
+        android:id="@+id/actionDeleteProject"
+        android:title="@string/delete_project" />
+</menu>

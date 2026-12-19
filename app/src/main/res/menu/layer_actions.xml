@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/actionRename" android:title="@string/rename_layer" />
+    <item android:id="@+id/actionDuplicate" android:title="@string/duplicate_layer" />
+    <item android:id="@+id/actionMoveForward" android:title="@string/move_forward" />
+    <item android:id="@+id/actionMoveBackward" android:title="@string/move_backward" />
+    <item android:id="@+id/actionToggleVisibility" android:title="@string/toggle_visibility" />
+    <item android:id="@+id/actionDelete" android:title="@string/delete_layer" />
+</menu>
