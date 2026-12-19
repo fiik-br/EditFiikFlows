@@ -16,9 +16,10 @@ local.properties
 .externalNativeBuild/
 .cxx/
 
-# Keystores (nunca versionar)
+# Keystores e segredos de assinatura (nunca versionar)
 *.jks
 *.keystore
+keystore.properties
 
 # Logcat / relatórios temporários
 *.log

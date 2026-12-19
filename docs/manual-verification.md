@@ -4,6 +4,7 @@
 
 - [x] `testDebugUnitTest`: 79 testes locais aprovados, 0 falhas.
 - [x] `assembleDebug`: APK gerado em `app/build/outputs/apk/debug/app-debug.apk`.
+- [x] `assembleRelease`: fallback não-assinado gerado em `app/build/outputs/apk/release/app-release-unsigned.apk`; assinatura condicional ativa quando existe `keystore.properties`.
 - [x] `lintDebug`: concluído sem falha de lint.
 - [x] `connectedDebugAndroidTest`: 29 testes Android no emulador AVD (`emulator-5554`, sdk_gphone64_x86_64, API 29), 0 falhas e 0 erros.
 - [x] Comando único executado: `testDebugUnitTest lintDebug assembleDebug connectedDebugAndroidTest`.
