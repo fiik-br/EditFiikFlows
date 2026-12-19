@@ -1,0 +1,46 @@
+package com.fiik.EditFlows.io
+
+import android.graphics.Bitmap
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class ProjectStoreTest {
+    @Test
+    fun `saveBackgroundAndThumbAndLoadBackground`() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ProjectStore(context)
+        val data = store.create("Com imagem")
+        val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        val media = store.saveBackground(data.id, bitmap)
+
+        assertTrue(media.file.isNotEmpty())
+        assertEquals(400, media.width)
+        assertEquals(300, media.height)
+        assertTrue(File(File(store.root, data.id), media.file).isFile)
+        val thumb = File(File(store.root, data.id), "thumb.jpg")
+        assertTrue(thumb.isFile)
+
+        val loaded = store.loadBackground(data.copy(image = media))
+        assertEquals(400, loaded?.width)
+        assertEquals(300, loaded?.height)
+    }
+
+    @Test
+    fun `copyAudioWithUriStreamsToAudioFile`() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = ProjectStore(context)
+        val data = store.create("Áudio")
+        val out = File(context.filesDir, "test_audio.mp3")
+        out.writeBytes(byteArrayOf(1, 2, 3, 4))
+        val uri = android.net.Uri.fromFile(out)
+
+        val saved = store.copyAudio(data.id, uri)
+        assertTrue(saved != null && saved.exists() && saved.length() == 4L)
+    }
+}
