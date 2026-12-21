@@ -23,3 +23,6 @@ keystore.properties
 
 # Logcat / relatórios temporários
 *.log
+
+# Documentação interna (não versionar)
+docs/
