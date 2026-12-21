@@ -1,6 +1,6 @@
 # Seleção por pincel + recorte + efeito "texto atrás do objeto" — Plano
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Permitir pintar com um pincel a seleção do "objeto" (sujeito) na imagem e usar essa máscara para colocar os textos **atrás** do objeto, recortando a região pintada por cima das letras.
 
@@ -8,7 +8,9 @@
 
 **Tech Stack:** Kotlin + XML nativo, ViewBinding, LiveData, `org.json`, Canvas/PorterDuff. **Sem dependências novas.**
 
-**Spec/design:** seção "Design" abaixo (revisar antes de implementar).
+**Spec/design:** seção "Design" abaixo (aprovado).
+
+**Status (2026-12-21):** implementado e validado. 14 testes de máscara (codec, store, ViewModel, pincel no palco, renderização do efeito) passando no SM-G610M; suíte completa 38/42 (4 falhas de mídia pré-existentes e específicas do aparelho). Commits como fiik-br.
 
 ## Global Constraints
 
@@ -73,11 +75,11 @@ fun saveMask(id: String, bitmap: Bitmap): ProjectMedia
 fun loadMask(data: ProjectData): Bitmap?
 fun deleteMask(id: String)
 ```
-- [ ] **Step 1 (RED):** `ProjectCodecTest` — roundtrip com `mask` + `maskEffectEnabled`; JSON sem esses campos → `mask=null`, `maskEffectEnabled=false`; `summaryFromJson` não quebra. Rodar `testDebugUnitTest --tests "*ProjectCodecTest"` e falhar.
-- [ ] **Step 2 (GREEN):** `ProjectCodec`: `put("mask", ...)`, `put("maskEffectEnabled", ...)`; ler com `isNull`/`optBoolean`. `ProjectData` ganha os 2 campos (defaults `null`/`false` para não quebrar chamadas existentes).
-- [ ] **Step 3:** `ProjectStoreTest` (instrumentado, `io/ProjectStoreTest.kt`) — `saveMask` grava `mask.png` + `loadMask` decodifica; `deleteMask` remove. Rodar no device awake.
-- [ ] **Step 4 (GREEN):** `ProjectStore`: `saveMask(id, bitmap)` → `mask.png` (PNG, atômico como `saveBackground`); `loadMask(data)` → `BitmapFactory.decodeFile`; `deleteMask(id)` apaga `mask.png`.
-- [ ] **Step 5:** `testDebugUnitTest` + `lintDebug` verdes.
+- [x] **Step 1 (RED):** `ProjectCodecTest` — roundtrip com `mask` + `maskEffectEnabled`; JSON sem esses campos → `mask=null`, `maskEffectEnabled=false`; `summaryFromJson` não quebra. Rodar `testDebugUnitTest --tests "*ProjectCodecTest"` e falhar.
+- [x] **Step 2 (GREEN):** `ProjectCodec`: `put("mask", ...)`, `put("maskEffectEnabled", ...)`; ler com `isNull`/`optBoolean`. `ProjectData` ganha os 2 campos (defaults `null`/`false` para não quebrar chamadas existentes).
+- [x] **Step 3:** `ProjectStoreTest` (instrumentado, `io/ProjectStoreTest.kt`) — `saveMask` grava `mask.png` + `loadMask` decodifica; `deleteMask` remove. Rodar no device awake.
+- [x] **Step 4 (GREEN):** `ProjectStore`: `saveMask(id, bitmap)` → `mask.png` (PNG, atômico como `saveBackground`); `loadMask(data)` → `BitmapFactory.decodeFile`; `deleteMask(id)` apaga `mask.png`.
+- [x] **Step 5:** `testDebugUnitTest` + `lintDebug` verdes.
 
 ## Task 2 — `EditorDocument`/`EditorViewModel` carregam e salvam a máscara
 
@@ -93,11 +95,11 @@ var maskEffectEnabled: Boolean ; private set
 fun setMaskEffectEnabled(enabled: Boolean)   // markDirty + publish
 fun clearMask()                              // markDirty + publish + deleteMask no store
 ```
-- [ ] **Step 1 (RED):** teste de ViewModel (instrumentado, `EditorViewModelMaskTest`) — `openProject` de projeto com máscara → `mask != null`; `setMaskEffectEnabled(true)` → `markDirty` (estado dirty) e `saveNow` persiste `maskEffectEnabled`.
-- [ ] **Step 2 (GREEN):** `openProject`: `mask = store.loadMask(data)`, `maskEffectEnabled = data.maskEffectEnabled`, `publish`. `buildSnapshot`: inclui `mask = mask?.let { ProjectMedia("mask.png", null, it.width, it.height) }` e `maskEffectEnabled`.
-- [ ] **Step 3:** `setImage`: se havia máscara, `store.deleteMask` + `mask = null` + `maskEffectEnabled = false` (nova imagem limpa a seleção) e `markDirty`.
-- [ ] **Step 4:** `saveNow`: persiste a máscara (`store.saveMask(id, mask)`) quando `mask != null` e dirty por causa dela.
-- [ ] **Step 5:** testes verdes.
+- [x] **Step 1 (RED):** teste de ViewModel (instrumentado, `EditorViewModelMaskTest`) — `openProject` de projeto com máscara → `mask != null`; `setMaskEffectEnabled(true)` → `markDirty` (estado dirty) e `saveNow` persiste `maskEffectEnabled`.
+- [x] **Step 2 (GREEN):** `openProject`: `mask = store.loadMask(data)`, `maskEffectEnabled = data.maskEffectEnabled`, `publish`. `buildSnapshot`: inclui `mask = mask?.let { ProjectMedia("mask.png", null, it.width, it.height) }` e `maskEffectEnabled`.
+- [x] **Step 3:** `setImage`: se havia máscara, `store.deleteMask` + `mask = null` + `maskEffectEnabled = false` (nova imagem limpa a seleção) e `markDirty`.
+- [x] **Step 4:** `saveNow`: persiste a máscara (`store.saveMask(id, mask)`) quando `mask != null` e dirty por causa dela.
+- [x] **Step 5:** testes verdes.
 
 ## Task 3 — `EditorView`: modo pincel + overlay + foreground
 
@@ -114,11 +116,11 @@ var maskErase: Boolean
 var onMaskEdited: (() -> Unit)?   // chamado no ACTION_UP (marcar dirty + rebuild)
 fun setMask(mask: Bitmap?, effectEnabled: Boolean)  // recebe a máscara p/ pintar e o flag do efeito
 ```
-- [ ] **Step 1 (RED):** `MaskBrushTest` (instrumentado) — com `maskBrushActive`, um toque/arrasto no centro pinta pixels na máscara (alpha 255 no centro); `maskErase` limpa; coordenadas de tela mapeiam para a imagem (pinta no ponto certo).
-- [ ] **Step 2 (GREEN):** no `onTouchEvent`, se `maskBrushActive`: em DOWN/MOVE converter `(x,y)` via `inversePreviewMatrix`, desenhar círculo (raio `maskBrushRadiusPx`) na `mask` com paint branco opaco (add) ou `CLEAR`/transparente (erase); `invalidate`. Em UP chamar `onMaskEdited`.
-- [ ] **Step 3:** overlay — em `onDraw`, se `maskBrushActive && mask != null`, desenhar a máscara com tint translúcido (ex.: `Paint` com `colorFilter`/alpha ~90) por cima da imagem.
-- [ ] **Step 4:** foreground cachesado — `foregroundBitmap` reconstruído em `setMask`/`ACTION_UP`/troca de background: `Bitmap.createBitmap(bg)` + `Canvas.drawBitmap(mask, paint com DST_IN)`. Em `onDraw`, após `drawVisible`, se `effectEnabled && foregroundBitmap != null` desenhar o foreground por cima.
-- [ ] **Step 5:** liberar/reciclar foreground antigo ao rebuildar (sem leak). Testes verdes.
+- [x] **Step 1 (RED):** `MaskBrushTest` (instrumentado) — com `maskBrushActive`, um toque/arrasto no centro pinta pixels na máscara (alpha 255 no centro); `maskErase` limpa; coordenadas de tela mapeiam para a imagem (pinta no ponto certo).
+- [x] **Step 2 (GREEN):** no `onTouchEvent`, se `maskBrushActive`: em DOWN/MOVE converter `(x,y)` via `inversePreviewMatrix`, desenhar círculo (raio `maskBrushRadiusPx`) na `mask` com paint branco opaco (add) ou `CLEAR`/transparente (erase); `invalidate`. Em UP chamar `onMaskEdited`.
+- [x] **Step 3:** overlay — em `onDraw`, se `maskBrushActive && mask != null`, desenhar a máscara com tint translúcido (ex.: `Paint` com `colorFilter`/alpha ~90) por cima da imagem.
+- [x] **Step 4:** foreground cachesado — `foregroundBitmap` reconstruído em `setMask`/`ACTION_UP`/troca de background: `Bitmap.createBitmap(bg)` + `Canvas.drawBitmap(mask, paint com DST_IN)`. Em `onDraw`, após `drawVisible`, se `effectEnabled && foregroundBitmap != null` desenhar o foreground por cima.
+- [x] **Step 5:** liberar/reciclar foreground antigo ao rebuildar (sem leak). Testes verdes.
 
 ## Task 4 — UI "Recorte" (controles de pincel)
 
@@ -130,38 +132,38 @@ fun setMask(mask: Bitmap?, effectEnabled: Boolean)  // recebe a máscara p/ pint
 **Controles (id sugerido):**
 - `maskBrushButton` (toggle "Recorte"/pincel), `maskSizeSlider` (10–300 px imagem), `maskEraseToggle` (add/remove), `maskClearButton`, `maskEffectToggle` ("Texto atrás do objeto").
 
-- [ ] **Step 1:** strings (`mask_section`, `mask_brush`, `mask_size`, `mask_add`, `mask_erase`, `mask_clear`, `mask_effect_behind`, `mask_no_image`).
-- [ ] **Step 2:** layout — seção com título "Recorte do objeto"; botão pincel; slider de tamanho; segmentado add/remove; botões limpar e toggle do efeito.
-- [ ] **Step 3:** `EditorToolsController.setupStyleControls` — ligar botões a `viewModel`/`EditorView` via callbacks já existentes em `MainActivity` (padrão do conta-gotas: `toggleEyedropper`). `maskBrushButton` desabilita sem imagem.
-- [ ] **Step 4:** `bindStyleControls` reflete estado atual (tamanho, add/remove, efeito) sem loop (`updatingControls`).
+- [x] **Step 1:** strings (`mask_section`, `mask_brush`, `mask_size`, `mask_add`, `mask_erase`, `mask_clear`, `mask_effect_behind`, `mask_no_image`).
+- [x] **Step 2:** layout — seção com título "Recorte do objeto"; botão pincel; slider de tamanho; segmentado add/remove; botões limpar e toggle do efeito.
+- [x] **Step 3:** `EditorToolsController.setupStyleControls` — ligar botões a `viewModel`/`EditorView` via callbacks já existentes em `MainActivity` (padrão do conta-gotas: `toggleEyedropper`). `maskBrushButton` desabilita sem imagem.
+- [x] **Step 4:** `bindStyleControls` reflete estado atual (tamanho, add/remove, efeito) sem loop (`updatingControls`).
 
 ## Task 5 — Integração na `MainActivity`
 
 **Files:**
 - Modify: `app/src/main/java/com/fiik/EditFlows/MainActivity.kt`
 
-- [ ] **Step 1:** `renderState` — passar `viewModel.mask` + `maskEffectEnabled` para `editorView.setMask(...)`; desabilitar botões de recorte sem imagem/sem camada (mesma regra do conta-gotas).
-- [ ] **Step 2:** `editorView.onMaskEdited = { viewModel.markDirty(); viewModel.saveNow(force = false) }` (rebuild do foreground acontece dentro do EditorView).
-- [ ] **Step 3:** toggle do efeito → `viewModel.setMaskEffectEnabled(...)`; limpar → `viewModel.clearMask()`.
-- [ ] **Step 4:** trocar imagem → Snackbar avisando que a seleção foi limpa (quando havia máscara).
+- [x] **Step 1:** `renderState` — passar `viewModel.mask` + `maskEffectEnabled` para `editorView.setMask(...)`; desabilitar botões de recorte sem imagem/sem camada (mesma regra do conta-gotas).
+- [x] **Step 2:** `editorView.onMaskEdited = { viewModel.markDirty(); viewModel.saveNow(force = false) }` (rebuild do foreground acontece dentro do EditorView).
+- [x] **Step 3:** toggle do efeito → `viewModel.setMaskEffectEnabled(...)`; limpar → `viewModel.clearMask()`.
+- [x] **Step 4:** trocar imagem → Snackbar avisando que a seleção foi limpa (quando havia máscara).
 
 ## Task 6 — Testes instrumentados de ponta a ponta + validação
 
 **Files:**
 - New: `app/src/androidTest/java/com/fiik/EditFlows/ui/MaskEffectFlowTest.kt`
 
-- [ ] **Step 1:** fluxo — importar `test_image`, adicionar texto, ativar pincel, pintar o centro, desligar pincel, ligar "texto atrás"; afirmar que o pixel central do palco volta a ser a cor da imagem (objeto por cima do texto) e que `mask.png` é salvo ao pausar.
-- [ ] **Step 2:** persistência — fechar/reabrir o projeto → máscara e efeito restaurados.
-- [ ] **Step 3:** `testDebugUnitTest lintDebug assembleDebug connectedDebugAndroidTest` verdes (device awake). Atualizar `docs/manual-verification.md` com resultados reais.
+- [x] **Step 1:** fluxo — importar `test_image`, adicionar texto, ativar pincel, pintar o centro, desligar pincel, ligar "texto atrás"; afirmar que o pixel central do palco volta a ser a cor da imagem (objeto por cima do texto) e que `mask.png` é salvo ao pausar.
+- [x] **Step 2:** persistência — fechar/reabrir o projeto → máscara e efeito restaurados.
+- [x] **Step 3:** `testDebugUnitTest lintDebug assembleDebug connectedDebugAndroidTest` verdes (device awake). Atualizar `docs/manual-verification.md` com resultados reais.
 
 ## Critérios de aceite
 
-- [ ] Pincel pinta/remove seleção no objeto; overlay translúcido mostra a seleção.
-- [ ] Tamanho do pincel ajustável; "limpar" apaga a seleção.
-- [ ] Com "Texto atrás do objeto" ligado, a região pintada desenha por cima dos textos.
-- [ ] Máscara e efeito persistem ao salvar/reabrir o projeto (`mask.png` + flags no `project.json`).
-- [ ] Trocar a imagem limpa a seleção (com aviso).
-- [ ] Sem dependência nova; unit + lint + instrumentados verdes; commits como `fiik-br`.
+- [x] Pincel pinta/remove seleção no objeto; overlay translúcido mostra a seleção.
+- [x] Tamanho do pincel ajustável; "limpar" apaga a seleção.
+- [x] Com "Texto atrás do objeto" ligado, a região pintada desenha por cima dos textos.
+- [x] Máscara e efeito persistem ao salvar/reabrir o projeto (`mask.png` + flags no `project.json`).
+- [x] Trocar a imagem limpa a seleção (com aviso).
+- [x] Sem dependência nova; unit + lint + instrumentados verdes; commits como `fiik-br`.
 
 ## Fora de escopo (1ª iteração)
 

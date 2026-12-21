@@ -333,7 +333,15 @@ class MainActivity : AppCompatActivity() {
             try {
                 val bitmap = ImageImporter(contentResolver).import(uri)
                 mainHandler.post {
+                    val hadMask = viewModel.mask != null
                     viewModel.setImage(uri, bitmap)
+                    if (hadMask && !isDestroyed) {
+                        Snackbar.make(
+                            binding.root,
+                            R.string.mask_cleared_on_image,
+                            Snackbar.LENGTH_LONG
+                        ).show()
+                    }
                     viewModel.saveNow(force = true)
                     viewModel.setBusy(false)
                 }

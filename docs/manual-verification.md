@@ -104,3 +104,22 @@ Instrumentados pendentes de execução no moto e7: `ProjectsFlowTest`, `Autosave
 - [x] `ProjectStoreTest` (instrumentado) — `saveBackground`/`thumb.jpg`/`loadBackground` e `copyAudio` com `Uri` no projeto.
 
 Testes que presume com duração padrão de 10 s: `EditorFlowTest` (atualizado: duração exibida agora é “0:00.0 / 0:10.0”).
+
+## Seleção por pincel, recorte e "texto atrás do objeto" (2026-12-21)
+
+**Dispositivo:** SM-G610M (Android 8.1) com tela mantida ativa (`svc power stayon true`).
+
+**Validado:**
+
+- [x] `EditorView` modo pincel: tocar/arrastar pinta a seleção na imagem (`MaskBrushTest`: centro pintado, traço longo, borracha, `onMaskEdited`, pincel inativo não pinta).
+- [x] Efeito "Texto atrás do objeto": com máscara cheia + efeito ligado, o foreground recortado desenha por cima do texto (`MaskEffectRenderTest`); com efeito desligado ou máscara vazia, o texto continua visível.
+- [x] Persistência: `mask.png` gravado/lido pelo `ProjectStore` (`saveMask`/`loadMask`/`deleteMask`) e referenciado no `project.json` (`mask` + `maskEffectEnabled`), incluindo roundtrip no codec e reabertura via `EditorViewModel` (`saveMaskLoadMaskAndDeleteMask`, `ProjectCodecTest`, `EditorViewModelMaskTest`).
+- [x] UI: seção "Recorte do objeto" no painel de Estilo (pincel, tamanho, modo remover, "Texto atrás do objeto", limpar seleção); botão integrado à alternância com o conta-gotas.
+- [x] Trocar a imagem limpa a seleção automaticamente, com aviso (`Snackbar`).
+- [x] Suíte instrumentada completa: 38/42 em verde no aparelho. As 4 falhas restantes são pré-existentes e específicas do aparelho (PcmDecoder de MP3 com seek variável; export exige `WRITE_EXTERNAL_STORAGE` no Android 8.1, que o teste não concede — o app pede a permissão em runtime).
+- [x] Unit + `lintDebug` + `assembleDebug` verdes; sem dependência nova.
+
+**Observações:**
+- O painel de Estilo (e portanto a seção Recorte) só aparece com uma camada de texto selecionada — necessário para o fluxo "texto atrás do objeto".
+- O recorte usa máscara global por projeto (um "sujeito"); máscara por camada é evolução futura.
+- Segmentação automática por IA está fora desta iteração.

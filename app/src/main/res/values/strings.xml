@@ -182,6 +182,7 @@
     <string name="mask_clear">Limpar seleção</string>
     <string name="mask_no_image">Importe uma imagem para recortar.</string>
     <string name="mask_brush_hint">Arraste sobre a imagem para selecionar o objeto.</string>
+    <string name="mask_cleared_on_image">Nova imagem: a seleção de recorte foi limpa.</string>
 
     <string name="footer_duration_label">Projeto</string>
     <string name="project_info_hint">Ctrl+D</string>
