@@ -34,6 +34,7 @@ data class EditorUiState(
     val audio: AudioTrack? = null,
     val projectName: String? = null,
     val projectReady: Boolean = false,
+    val maskEffectEnabled: Boolean = false,
     val saveState: ProjectSaveState = ProjectSaveState.Idle
 )
 
@@ -80,6 +81,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     var imageUri: Uri? = null
         private set
 
+    /** Máscara de seleção (pincel), na resolução da imagem; null quando não há seleção. */
+    var mask: Bitmap? = null
+        private set
+
+    /** Quando ligado, o objeto recortado pela máscara desenha por cima dos textos. */
+    var maskEffectEnabled: Boolean = false
+        private set
+
     val imageWidth: Int get() = document.imageWidth
     val imageHeight: Int get() = document.imageHeight
     val durationMs: Long get() = document.durationMs
@@ -90,6 +99,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         background = bitmap
         document.resetImage(bitmap.width, bitmap.height)
         playheadMs = 0L
+        // Uma nova imagem invalida a seleção anterior (dimensões não batem).
+        val oldMask = mask
+        if (oldMask != null) {
+            mask = null
+            maskEffectEnabled = false
+            oldMask.takeIf { !it.isRecycled }?.recycle()
+        }
         markDirty()
         publish()
     }
@@ -112,6 +128,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         executeIo {
             val data = store.load(id) ?: return@executeIo
             val decodedBitmap = store.loadBackground(data)
+            val maskBitmap = store.loadMask(data)
             val audioTrack = data.audio?.let { audio ->
                 AudioTrack(
                     uri = "file://${audio.file}",
@@ -136,6 +153,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     selectedId = data.selectedId
                 )
                 background = decodedBitmap
+                mask = maskBitmap
+                maskEffectEnabled = data.maskEffectEnabled
                 playheadMs = data.playheadMs.coerceIn(0L, data.durationMs)
                 dirty = false
                 publish(projectReady = true)
@@ -153,6 +172,15 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         publish(saveState = ProjectSaveState.Saving)
         executeIo {
             try {
+                val currentId = projectId
+                if (currentId != null) {
+                    val currentMask = mask
+                    if (currentMask != null && !currentMask.isRecycled) {
+                        store.saveMask(currentId, currentMask)
+                    } else {
+                        store.deleteMask(currentId)
+                    }
+                }
                 store.save(buildSnapshot())
                 mainHandler.post { saving = false; publish(saveState = ProjectSaveState.Saved) }
             } catch (error: Exception) {
@@ -171,6 +199,45 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** Guarda peaks do waveform para persistir com o projeto. */
     fun setAudioPeaks(peaks: List<Float>) {
         audioPeaks = peaks
+    }
+
+    /**
+     * Devolve a máscara de seleção, criando uma vazia (resolução da imagem)
+     * se ainda não existir. Null quando não há imagem.
+     */
+    fun ensureMask(): Bitmap? {
+        val width = document.imageWidth
+        val height = document.imageHeight
+        if (width <= 0 || height <= 0) return null
+        val current = mask
+        if (current != null && !current.isRecycled &&
+            current.width == width && current.height == height
+        ) {
+            return current
+        }
+        current?.takeIf { !it.isRecycled }?.recycle()
+        val created = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        mask = created
+        markDirty()
+        return created
+    }
+
+    /** Liga/desliga o efeito "texto atrás do objeto". */
+    fun setMaskEffectEnabled(enabled: Boolean) {
+        if (maskEffectEnabled == enabled) return
+        maskEffectEnabled = enabled
+        markDirty()
+        publish()
+    }
+
+    /** Apaga a seleção (a próxima gravação remove o `mask.png`). */
+    fun clearMask() {
+        val current = mask
+        mask = null
+        maskEffectEnabled = false
+        current?.takeIf { !it.isRecycled }?.recycle()
+        markDirty()
+        publish()
     }
 
     private var name: String? = null
@@ -206,7 +273,10 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     peaks = audioPeaks
                 )
             },
-            layers = document.snapshot()
+            layers = document.snapshot(),
+            mask = mask?.takeIf { !it.isRecycled }
+                ?.let { ProjectMedia(ProjectStore.MASK_FILE, null, it.width, it.height) },
+            maskEffectEnabled = maskEffectEnabled
         )
     }
 
@@ -483,6 +553,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             audio = document.audio,
             projectName = name,
             projectReady = projectReady,
+            maskEffectEnabled = maskEffectEnabled,
             saveState = saveState
         )
     }
