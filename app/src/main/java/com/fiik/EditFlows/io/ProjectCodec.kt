@@ -20,7 +20,9 @@ data class ProjectData(
     val selectedId: Long?,
     val image: ProjectMedia?,
     val audio: ProjectAudio?,
-    val layers: List<TextLayer>
+    val layers: List<TextLayer>,
+    val mask: ProjectMedia? = null,
+    val maskEffectEnabled: Boolean = false
 )
 
 data class ProjectMedia(
@@ -65,6 +67,8 @@ object ProjectCodec {
         put("selectedId", if (data.selectedId == null) JSONObject.NULL else data.selectedId.toLong())
         put("image", data.image?.let(::mediaToJson) ?: JSONObject.NULL)
         put("audio", data.audio?.let(::audioToJson) ?: JSONObject.NULL)
+        put("mask", data.mask?.let(::mediaToJson) ?: JSONObject.NULL)
+        put("maskEffectEnabled", data.maskEffectEnabled)
         put("layers", array(data.layers.map(::layerToJson)))
     }.toString()
 
@@ -85,6 +89,8 @@ object ProjectCodec {
             selectedId = obj.optLongNullable("selectedId"),
             image = if (obj.isNull("image")) null else mediaFromJson(obj.get("image")),
             audio = if (obj.isNull("audio")) null else audioFromJson(obj.get("audio")),
+            mask = if (obj.isNull("mask")) null else mediaFromJson(obj.get("mask")),
+            maskEffectEnabled = obj.optBoolean("maskEffectEnabled", false),
             layers = obj.optArray("layers").mapNotNull(::layerFromJson)
         )
     }

@@ -25,6 +25,7 @@ class ProjectStore(val root: File, private val context: Context? = null) {
         const val BACKGROUND_FILE = "background.jpg"
         const val AUDIO_FILE = "audio.mp3"
         const val THUMB_FILE = "thumb.jpg"
+        const val MASK_FILE = "mask.png"
         private const val BACKGROUND_PNG = "background.png"
         private const val THUMB_HEIGHT = 236 // 16:9 aproximado para 420x236
     }
@@ -155,6 +156,26 @@ class ProjectStore(val root: File, private val context: Context? = null) {
     fun loadBackground(data: ProjectData): Bitmap? {
         val file = File(dirFor(data.id), data.image?.file ?: return null)
         return BitmapFactory.decodeFile(file.absolutePath)
+    }
+
+    /** Grava a máscara de seleção (PNG com alfa). Não recicla: a ViewModel continua pintando nela. */
+    fun saveMask(id: String, bitmap: Bitmap): ProjectMedia {
+        val dir = dirFor(id)
+        dir.mkdirs()
+        val outFile = File(dir, MASK_FILE)
+        val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, outFile.outputStream())
+        if (!ok) return ProjectMedia("", null, 0, 0)
+        return ProjectMedia(MASK_FILE, null, bitmap.width, bitmap.height)
+    }
+
+    fun loadMask(data: ProjectData): Bitmap? {
+        val file = File(dirFor(data.id), data.mask?.file ?: return null)
+        if (!file.isFile) return null
+        return BitmapFactory.decodeFile(file.absolutePath)
+    }
+
+    fun deleteMask(id: String) {
+        File(dirFor(id), MASK_FILE).takeIf { it.isFile }?.delete()
     }
 
     fun thumbnailFile(summary: ProjectSummary): File? {

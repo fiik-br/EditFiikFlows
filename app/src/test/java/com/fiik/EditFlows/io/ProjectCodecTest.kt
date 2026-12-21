@@ -63,7 +63,9 @@ class ProjectCodecTest {
             0.7f,
             listOf(0.1f, 0.8f)
         ),
-        layers = listOf(sampleLayer())
+        layers = listOf(sampleLayer()),
+        mask = ProjectMedia("mask.png", null, 1_920, 1_080),
+        maskEffectEnabled = true
     )
 
     @Test
@@ -103,5 +105,26 @@ class ProjectCodecTest {
         assertEquals("Solo", summary.name)
         assertFalse(summary.hasImage)
         assertEquals(0L, summary.updatedAt)
+    }
+
+    @Test
+    fun `missing mask fields default to null and false`() {
+        val restored = ProjectCodec.fromJson(
+            "x",
+            """{"name": "Sem mascara", "durationMs": 5000}"""
+        )!!
+        assertNull(restored.mask)
+        assertFalse(restored.maskEffectEnabled)
+    }
+
+    @Test
+    fun `mask roundtrips with effect flag`() {
+        val data = sampleData().copy(
+            mask = ProjectMedia("mask.png", null, 800, 600),
+            maskEffectEnabled = true
+        )
+        val restored = ProjectCodec.fromJson(data.id, ProjectCodec.toJson(data))!!
+        assertEquals(ProjectMedia("mask.png", null, 800, 600), restored.mask)
+        assertTrue(restored.maskEffectEnabled)
     }
 }
