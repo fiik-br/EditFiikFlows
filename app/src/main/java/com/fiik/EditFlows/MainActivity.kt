@@ -154,6 +154,10 @@ class MainActivity : AppCompatActivity() {
         binding.timelinePanel.addTextButton.setOnClickListener { viewModel.addText() }
         binding.editorView.onLayerSelected = viewModel::selectLayer
         binding.editorView.onPixelSampled = { color -> viewModel.updateSelected { it.copy(color = color) } }
+        binding.editorView.onMaskEdited = {
+            viewModel.markDirty()
+            viewModel.saveNow(force = false)
+        }
         binding.editorView.onBlankTouched = viewModel::clearSelection
         binding.editorView.onLayerEdited = viewModel::updateLayer
         binding.editorView.onRenderError = {
@@ -798,6 +802,7 @@ class MainActivity : AppCompatActivity() {
             }
         binding.goBackButton.setOnClickListener { finish() }
         binding.editorView.setContent(viewModel.background, state.layers, state.selectedId)
+        binding.editorView.setMask(viewModel.mask, state.maskEffectEnabled)
         binding.editorView.setPlayhead(state.playheadMs)
         binding.timelinePanel.timelineView.setContent(
             state.layers,

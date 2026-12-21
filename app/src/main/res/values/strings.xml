@@ -174,6 +174,15 @@
     <string name="eyedropper_hint">Toque na imagem para capturar a cor do pixel.</string>
     <string name="eyedropper_missing_layer">Selecione uma camada de texto antes.</string>
 
+    <string name="mask_section_title">Recorte do objeto</string>
+    <string name="mask_brush">Pincel de seleção</string>
+    <string name="mask_size">Tamanho do pincel: %1$d</string>
+    <string name="mask_erase">Modo remover</string>
+    <string name="mask_effect_behind">Texto atrás do objeto</string>
+    <string name="mask_clear">Limpar seleção</string>
+    <string name="mask_no_image">Importe uma imagem para recortar.</string>
+    <string name="mask_brush_hint">Arraste sobre a imagem para selecionar o objeto.</string>
+
     <string name="footer_duration_label">Projeto</string>
     <string name="project_info_hint">Ctrl+D</string>
 </resources>

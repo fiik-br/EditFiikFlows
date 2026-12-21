@@ -123,6 +123,23 @@ class EditorToolsController(
 
     private fun setupStyleControls() {
         binding.toolsStyle.eyedropperButton.setOnClickListener { toggleEyedropper() }
+        binding.toolsStyle.maskBrushButton.setOnClickListener { toggleMaskBrush() }
+        binding.toolsStyle.maskSizeSlider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser && !updatingControls) {
+                binding.editorView.maskBrushRadiusPx = value
+                binding.toolsStyle.maskSizeValue.text =
+                    binding.root.context.getString(R.string.mask_size, value.roundToInt())
+            }
+        }
+        binding.toolsStyle.maskEraseCheckBox.setOnCheckedChangeListener { _, checked ->
+            if (!updatingControls) binding.editorView.maskErase = checked
+        }
+        binding.toolsStyle.maskEffectCheckBox.setOnCheckedChangeListener { _, checked ->
+            if (!updatingControls) viewModel.setMaskEffectEnabled(checked)
+        }
+        binding.toolsStyle.maskClearButton.setOnClickListener {
+            if (!updatingControls) viewModel.clearMask()
+        }
         fun applyHexLive(input: android.widget.EditText, apply: (Int) -> Unit) {
             input.doAfterTextChanged { editable ->
                 if (updatingControls) return@doAfterTextChanged
@@ -290,6 +307,14 @@ class EditorToolsController(
             "Espaçamento: %.2f em",
             layer.letterSpacingEm
         )
+        // Estado da máscara (nível projeto): reflete sem disparar loop.
+        binding.toolsStyle.maskEffectCheckBox.isChecked =
+            viewModel.state.value?.maskEffectEnabled == true
+        binding.toolsStyle.maskBrushButton.isChecked = binding.editorView.maskBrushActive
+        binding.toolsStyle.maskSizeValue.text = binding.root.context.getString(
+            R.string.mask_size,
+            binding.editorView.maskBrushRadiusPx.roundToInt()
+        )
     }
 
     private fun bind3dControls(layer: TextLayer, unit: Float) {
@@ -328,9 +353,47 @@ class EditorToolsController(
         binding.editorView.eyedropperActive = turningOn
         binding.toolsStyle.eyedropperButton.isChecked = turningOn
         if (turningOn) {
+            // Modos de palco são exclusivos: desliga o pincel.
+            binding.editorView.maskBrushActive = false
+            binding.toolsStyle.maskBrushButton.isChecked = false
             com.google.android.material.snackbar.Snackbar.make(
                 binding.root,
                 R.string.eyedropper_hint,
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun toggleMaskBrush() {
+        val state = viewModel.state.value ?: return
+        if (!state.hasImage) {
+            com.google.android.material.snackbar.Snackbar.make(
+                binding.root,
+                R.string.mask_no_image,
+                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val mask = viewModel.ensureMask()
+        if (mask == null) {
+            com.google.android.material.snackbar.Snackbar.make(
+                binding.root,
+                R.string.mask_no_image,
+                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val turningOn = !binding.editorView.maskBrushActive
+        binding.editorView.maskBrushActive = turningOn
+        binding.editorView.setMask(viewModel.mask, viewModel.maskEffectEnabled)
+        binding.toolsStyle.maskBrushButton.isChecked = turningOn
+        if (turningOn) {
+            // Modos de palco são exclusivos: desliga o conta-gotas.
+            binding.editorView.eyedropperActive = false
+            binding.toolsStyle.eyedropperButton.isChecked = false
+            com.google.android.material.snackbar.Snackbar.make(
+                binding.root,
+                R.string.mask_brush_hint,
                 com.google.android.material.snackbar.Snackbar.LENGTH_LONG
             ).show()
         }
