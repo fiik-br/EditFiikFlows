@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -31,6 +33,18 @@ class EditorView @JvmOverloads constructor(
     /** Quando true, tocar no palco amostra o pixel do fundo e chama [onPixelSampled]. */
     var eyedropperActive = false
 
+    /** Quando true, arrastar no palco pinta a máscara de seleção (não move camada). */
+    var maskBrushActive = false
+
+    /** Raio do pincel em coordenadas da IMAGEM. */
+    var maskBrushRadiusPx = 40f
+
+    /** true = remover da seleção; false = adicionar. */
+    var maskErase = false
+
+    /** Chamado no fim do traço do pincel (marcar dirty + persistir). */
+    var onMaskEdited: (() -> Unit)? = null
+
     private val renderer = TextRenderer(context)
     private val previewMatrix = Matrix()
     private val inversePreviewMatrix = Matrix()
@@ -54,6 +68,23 @@ class EditorView @JvmOverloads constructor(
             resources.displayMetrics
         )
     }
+    private val brushAddPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val brushErasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    }
+    private val overlayFillPaint = Paint().apply { color = 0x664CAF50.toInt() }
+    private val overlayDstInPaint = Paint().apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    private val foregroundPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     private var background: Bitmap? = null
     private var layers: List<TextLayer> = emptyList()
@@ -66,6 +97,16 @@ class EditorView @JvmOverloads constructor(
     private var lastY = 0f
     private var previousAngle: Float? = null
     private var renderErrorShown = false
+
+    // Máscara de seleção + foreground "texto atrás do objeto".
+    private var mask: Bitmap? = null
+    private var maskEffectEnabled = false
+    private var foregroundBitmap: Bitmap? = null
+    private var foregroundStale = true
+    private var foregroundEffect = false
+    private var paintingMask = false
+    private var lastImageX = 0f
+    private var lastImageY = 0f
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -85,10 +126,27 @@ class EditorView @JvmOverloads constructor(
     }
 
     fun setContent(background: Bitmap?, layers: List<TextLayer>, selectedId: Long?) {
+        val backgroundChanged = this.background !== background
         this.background = background
         this.layers = layers
         this.selectedId = selectedId
         if (activeLayerId !in layers.map { it.id }) activeLayerId = null
+        if (backgroundChanged) foregroundStale = true
+        invalidate()
+    }
+
+    /**
+     * Recebe a máscara de seleção (pintada no lugar) e o flag do efeito
+     * "texto atrás do objeto". Marca o foreground como sujo quando muda.
+     */
+    fun setMask(mask: Bitmap?, effectEnabled: Boolean) {
+        val maskChanged = this.mask !== mask
+        this.mask = mask
+        this.maskEffectEnabled = effectEnabled
+        if (maskChanged || effectEnabled != foregroundEffect) {
+            foregroundStale = true
+            foregroundEffect = effectEnabled
+        }
         invalidate()
     }
 
@@ -116,6 +174,11 @@ class EditorView @JvmOverloads constructor(
         try {
             val frameLayers = renderer.layersAt(layers, playheadMs)
             renderer.drawVisible(canvas, frameLayers)
+            if (maskBrushActive) {
+                drawMaskOverlay(canvas)
+            } else if (maskEffectEnabled) {
+                ensureForeground()?.let { canvas.drawBitmap(it, 0f, 0f, foregroundPaint) }
+            }
             drawSelection(canvas, frameLayers)
             renderErrorShown = false
         } catch (_: RasterLimitException) {
@@ -128,6 +191,10 @@ class EditorView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (maskBrushActive) {
+            handleBrushTouch(event)
+            return true
+        }
         scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -198,6 +265,8 @@ class EditorView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         renderer.close()
+        foregroundBitmap?.takeIf { !it.isRecycled }?.recycle()
+        foregroundBitmap = null
         super.onDetachedFromWindow()
     }
 
@@ -230,6 +299,77 @@ class EditorView @JvmOverloads constructor(
         } else {
             px
         }
+    }
+
+    private fun handleBrushTouch(event: MotionEvent) {
+        val bitmap = background ?: return
+        updatePreviewMatrix(bitmap)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                paintingMask = true
+                val p = floatArrayOf(event.x, event.y)
+                inversePreviewMatrix.mapPoints(p)
+                lastImageX = p[0]
+                lastImageY = p[1]
+                paintMaskStroke(p[0], p[1], p[0], p[1])
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!paintingMask) return
+                val p = floatArrayOf(event.x, event.y)
+                inversePreviewMatrix.mapPoints(p)
+                paintMaskStroke(lastImageX, lastImageY, p[0], p[1])
+                lastImageX = p[0]
+                lastImageY = p[1]
+                invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (paintingMask) {
+                    paintingMask = false
+                    foregroundStale = true
+                    onMaskEdited?.invoke()
+                }
+                parent?.requestDisallowInterceptTouchEvent(false)
+                invalidate()
+            }
+        }
+    }
+
+    private fun paintMaskStroke(x0: Float, y0: Float, x1: Float, y1: Float) {
+        val m = mask ?: return
+        if (m.isRecycled) return
+        val paint = if (maskErase) brushErasePaint else brushAddPaint
+        paint.strokeWidth = (maskBrushRadiusPx * 2f).coerceAtLeast(1f)
+        Canvas(m).drawLine(x0, y0, x1, y1, paint)
+    }
+
+    /** Tint verde translúcido sobre a região pintada (feedback de seleção). */
+    private fun drawMaskOverlay(canvas: Canvas) {
+        val m = mask ?: return
+        if (m.isRecycled) return
+        val save = canvas.saveLayer(0f, 0f, m.width.toFloat(), m.height.toFloat(), null)
+        canvas.drawColor(overlayFillPaint.color)
+        canvas.drawBitmap(m, 0f, 0f, overlayDstInPaint)
+        canvas.restoreToCount(save)
+    }
+
+    /** Imagem recortada pela máscara (DST_IN), cachesada até a máscara mudar. */
+    private fun ensureForeground(): Bitmap? {
+        val bg = background ?: return null
+        val m = mask ?: return null
+        if (bg.isRecycled || m.isRecycled) return null
+        val current = foregroundBitmap
+        if (!foregroundStale && current != null && !current.isRecycled) return current
+        if (m.width != bg.width || m.height != bg.height) return null
+        current?.takeIf { !it.isRecycled }?.recycle()
+        val fg = Bitmap.createBitmap(bg.width, bg.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(fg)
+        c.drawBitmap(bg, 0f, 0f, null)
+        c.drawBitmap(m, 0f, 0f, overlayDstInPaint)
+        foregroundBitmap = fg
+        foregroundStale = false
+        return fg
     }
 
     private fun hitAt(x: Float, y: Float): Long? {
