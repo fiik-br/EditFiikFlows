@@ -4,8 +4,14 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.PopupMenu
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -14,7 +20,11 @@ import com.fiik.EditFlows.databinding.ItemProjectBinding
 import com.fiik.EditFlows.io.ProjectStore
 import com.fiik.EditFlows.io.ProjectSummary
 import com.fiik.EditFlows.timeline.TimeFormat
+import com.fiik.EditFlows.update.AppUpdater
+import com.fiik.EditFlows.update.UpdateChecker
+import com.fiik.EditFlows.update.UpdateInfo
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import java.io.File
 
 /**
  * Tela de projetos: lista com thumbnail, criar/renomear/excluir/abrir.
@@ -38,11 +48,125 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
 
         setSupportActionBar(binding.projectsToolbar)
         title = getString(R.string.app_name)
+
+        if (!autoUpdateChecked) {
+            autoUpdateChecked = true
+            checkForUpdate(manual = false)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         adapter.submitList(store.list())
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.projects_menu, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_check_update -> {
+                checkForUpdate(manual = true)
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun checkForUpdate(manual: Boolean) {
+        val localVersion = BuildConfig.VERSION_NAME
+        Thread {
+            val info = UpdateChecker.fetchLatest()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                when {
+                    info == null -> {
+                        if (manual) toast(R.string.update_check_failed)
+                    }
+                    UpdateChecker.isNewer(info.versionName, localVersion) -> {
+                        showUpdateDialog(info, localVersion)
+                    }
+                    manual -> toast(getString(R.string.update_up_to_date, localVersion))
+                }
+            }
+        }.start()
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo, localVersion: String) {
+        val canDownload = info.apkUrl != null
+        val message = if (canDownload) {
+            getString(R.string.update_available_message, info.versionName, localVersion)
+        } else {
+            getString(R.string.update_no_apk, info.versionName)
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.update_available_title) + " · " + info.versionName)
+            .setMessage((message + "\n\n" + info.notes).trim())
+            .setNegativeButton(R.string.update_later, null)
+        if (canDownload) {
+            builder.setPositiveButton(R.string.update_download) { _, _ -> startDownload(info) }
+        }
+        builder.show()
+    }
+
+    private fun startDownload(info: UpdateInfo) {
+        val apkUrl = info.apkUrl ?: return
+        if (!AppUpdater.canRequestInstall(this)) {
+            AlertDialog.Builder(this)
+                .setMessage(R.string.update_install_permission)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.update_download) { _, _ ->
+                    AppUpdater.openInstallPermissionSettings(this)
+                }
+                .show()
+            return
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (24 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(ProgressBar(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            })
+            addView(TextView(context).apply {
+                text = getString(R.string.update_downloading)
+                setPadding(0, pad / 2, 0, 0)
+            })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setView(container)
+            .setCancelable(false)
+            .create()
+        dialog.show()
+
+        Thread {
+            val dest = File(cacheDir, "updates/EditFlows-${info.versionName}.apk")
+            val ok = AppUpdater.downloadApk(apkUrl, dest)
+            runOnUiThread {
+                dialog.dismiss()
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (ok) {
+                    AppUpdater.installApk(this, dest)
+                } else {
+                    toast(R.string.update_download_failed)
+                }
+            }
+        }.start()
+    }
+
+    private fun toast(message: Int) = toast(getString(message))
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        private var autoUpdateChecked = false
     }
 
     private fun showNewProjectDialog() {
