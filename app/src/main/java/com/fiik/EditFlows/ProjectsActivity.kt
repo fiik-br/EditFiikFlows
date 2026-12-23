@@ -4,12 +4,14 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
@@ -21,6 +23,7 @@ import com.fiik.EditFlows.io.ProjectStore
 import com.fiik.EditFlows.io.ProjectSummary
 import com.fiik.EditFlows.timeline.TimeFormat
 import com.fiik.EditFlows.update.AppUpdater
+import com.fiik.EditFlows.update.ReleaseNotesRenderer
 import com.fiik.EditFlows.update.UpdateChecker
 import com.fiik.EditFlows.update.UpdateInfo
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -103,8 +106,26 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
         }
         val builder = AlertDialog.Builder(this)
             .setTitle(getString(R.string.update_available_title) + " · " + info.versionName)
-            .setMessage((message + "\n\n" + info.notes).trim())
             .setNegativeButton(R.string.update_later, null)
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        content.addView(TextView(this).apply {
+            text = message
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        })
+        if (info.notes.isNotBlank()) {
+            content.addView(TextView(this).apply {
+                text = ReleaseNotesRenderer.render(this@ProjectsActivity, info.notes)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setLineSpacing(0f, 1.15f)
+                setPadding(0, pad, 0, 0)
+            })
+        }
+        val scroll = ScrollView(this).apply { addView(content) }
+        builder.setView(scroll)
         if (canDownload) {
             builder.setPositiveButton(R.string.update_download) { _, _ -> startDownload(info) }
         }
