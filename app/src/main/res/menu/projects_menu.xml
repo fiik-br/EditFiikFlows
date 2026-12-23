@@ -5,4 +5,8 @@
         android:id="@+id/action_check_update"
         android:title="@string/check_update"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_terms"
+        android:title="@string/terms_view"
+        app:showAsAction="never" />
 </menu>

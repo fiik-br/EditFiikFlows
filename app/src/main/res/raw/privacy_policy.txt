@@ -1,0 +1,45 @@
+# Política de Privacidade
+
+Última atualização: 23 de dezembro de 2026 · Versão 1
+
+Esta política explica quais dados o **Text3D Editor** (EditFiikFlows) usa e como eles ficam no seu aparelho.
+
+## Resumo
+
+- O aplicativo **não possui contas, login, anúncios, rastreamento ou analytics**.
+- Seus projetos ficam armazenados **localmente no aparelho**.
+- Nenhum conteúdo dos seus projetos é enviado aos desenvolvedores.
+
+## Dados armazenados no aparelho
+
+- **Projetos**: nomes, textos, imagens, áudios, seleções de recorte (máscaras), efeitos e configurações são salvos no armazenamento interno do aplicativo.
+- **Preferências**: a aceitação destes termos e dos Termos de Uso é registrada localmente.
+- Esses dados permanecem no seu aparelho e são removidos ao desinstalar o aplicativo. Arquivos exportados para a galeria (imagens em Pictures e vídeos em Movies) permanecem no aparelho até você apagá-los.
+
+## Acesso a arquivos e mídia
+
+Ao escolher uma imagem ou um áudio, o seletor de arquivos do próprio Android entrega apenas o arquivo selecionado por você. A exportação de imagens e vídeos para a galeria exige a permissão de armazenamento apenas em versões antigas do Android (até o Android 9); em versões mais novas é usada a API de mídia do sistema.
+
+## Acesso à internet
+
+O aplicativo usa a internet **somente para verificar e baixar atualizações** no GitHub (domínios `api.github.com` e `github.com`, além do servidor de download onde os arquivos da release ficam hospedados). Nenhum dado dos seus projetos é enviado nessas requisições. Como em qualquer acesso à internet, o GitHub recebe informações técnicas da conexão (como endereço IP e dados do cliente), sujeitas à Política de Privacidade do próprio GitHub.
+
+## Instalação de atualizações
+
+Para instalar uma atualização baixada pelo aplicativo, o Android pode solicitar a permissão de instalar apps desconhecidos. Ela é usada apenas quando você escolhe atualizar, e o aplicativo abre o instalador do sistema.
+
+## Compartilhamento de dados
+
+O aplicativo **não vende, aluga nem compartilha** seus dados com terceiros. Não há coleta de dados pessoais nem envio de informações para servidores dos desenvolvedores.
+
+## Crianças
+
+O aplicativo não coleta dados de nenhum usuário, incluindo crianças.
+
+## Alterações nesta política
+
+Esta política pode ser atualizada junto com novas versões do aplicativo. Mudanças relevantes serão apresentadas para novo aceite.
+
+## Contato
+
+Dúvidas sobre privacidade podem ser registradas em: `github.com/fiik-br/EditFiikFlows/issues`.

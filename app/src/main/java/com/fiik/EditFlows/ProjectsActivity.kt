@@ -7,6 +7,7 @@ import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -21,6 +22,8 @@ import com.fiik.EditFlows.databinding.ActivityProjectsBinding
 import com.fiik.EditFlows.databinding.ItemProjectBinding
 import com.fiik.EditFlows.io.ProjectStore
 import com.fiik.EditFlows.io.ProjectSummary
+import com.fiik.EditFlows.legal.LegalDocuments
+import com.fiik.EditFlows.legal.TermsAcceptance
 import com.fiik.EditFlows.timeline.TimeFormat
 import com.fiik.EditFlows.update.AppUpdater
 import com.fiik.EditFlows.update.ReleaseNotesRenderer
@@ -52,9 +55,10 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
         setSupportActionBar(binding.projectsToolbar)
         title = getString(R.string.app_name)
 
-        if (!autoUpdateChecked) {
-            autoUpdateChecked = true
-            checkForUpdate(manual = false)
+        if (TermsAcceptance.isAccepted(this)) {
+            runAutoUpdateCheckOnce()
+        } else {
+            showFirstRunTermsDialog()
         }
     }
 
@@ -74,7 +78,61 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
                 checkForUpdate(manual = true)
                 true
             }
+            R.id.action_terms -> {
+                showLegalDocumentsDialog()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun runAutoUpdateCheckOnce() {
+        if (autoUpdateChecked) return
+        autoUpdateChecked = true
+        checkForUpdate(manual = false)
+    }
+
+    private fun showFirstRunTermsDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.terms_title)
+            .setView(buildLegalScrollView())
+            .setCancelable(false)
+            .setNegativeButton(R.string.terms_decline) { _, _ ->
+                toast(R.string.terms_declined)
+                finishAffinity()
+            }
+            .setPositiveButton(R.string.terms_accept) { _, _ ->
+                TermsAcceptance.accept(this)
+                runAutoUpdateCheckOnce()
+            }
+            .create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.show()
+    }
+
+    private fun showLegalDocumentsDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.terms_title)
+            .setView(buildLegalScrollView())
+            .setPositiveButton(R.string.terms_close, null)
+            .show()
+    }
+
+    private fun buildLegalScrollView(): ScrollView {
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val maxHeight = (resources.displayMetrics.heightPixels * 0.5f).toInt().coerceAtLeast(1)
+        val text = TextView(this).apply {
+            text = ReleaseNotesRenderer.render(this@ProjectsActivity, LegalDocuments.combined(this@ProjectsActivity))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setLineSpacing(0f, 1.15f)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        return ScrollView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                maxHeight
+            )
+            addView(text)
         }
     }
 

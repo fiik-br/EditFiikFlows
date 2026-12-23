@@ -1,0 +1,37 @@
+# Termos de Uso
+
+Última atualização: 23 de dezembro de 2026 · Versão 1
+
+Bem-vindo ao **Text3D Editor** (EditFiikFlows). Estes Termos de Uso regulam o uso do aplicativo. Ao tocar em **Aceitar e continuar**, você declara que leu e concorda com estes termos e com a Política de Privacidade.
+
+## 1. O aplicativo
+
+O Text3D Editor é um aplicativo gratuito e de código aberto (licença GPLv3) para criar, editar e exportar textos e animações em vídeo e imagem diretamente no seu aparelho. O código-fonte está disponível em `github.com/fiik-br/EditFiikFlows`.
+
+## 2. Licença
+
+O código do aplicativo é distribuído sob a GNU General Public License v3.0 (GPLv3), conforme o arquivo `LICENSE` do repositório. Os conteúdos que você cria (textos, imagens, áudios e vídeos) são de sua propriedade; o aplicativo não reivindica nenhum direito sobre eles.
+
+## 3. Uso adequado
+
+Você se compromete a usar o aplicativo apenas para fins lícitos e a não utilizá-lo para criar, armazenar ou compartilhar conteúdo que viole direitos de terceiros ou a legislação aplicável. Você é responsável pelo conteúdo que importa, edita e exporta.
+
+## 4. Atualizações
+
+O aplicativo pode consultar o GitHub para verificar e baixar novas versões quando você solicitar ou ao abrir o app. A instalação de uma atualização depende da sua confirmação e das permissões do seu aparelho.
+
+## 5. Isenção de garantias
+
+O aplicativo é fornecido **como está**, sem garantias de qualquer natureza, expressas ou implícitas, incluindo adequação a um propósito específico ou ausência de erros. Você usa o aplicativo por sua conta e risco e deve manter cópias dos seus conteúdos importantes.
+
+## 6. Limitação de responsabilidade
+
+Na máxima extensão permitida pela lei, os autores e contribuidores do aplicativo não se responsabilizam por perdas ou danos diretos ou indiretos decorrentes do uso ou da impossibilidade de usar o aplicativo, incluindo perda de dados ou arquivos exportados.
+
+## 7. Alterações destes termos
+
+Estes termos podem ser atualizados junto com novas versões do aplicativo. Quando houver mudança relevante, uma nova versão do documento será apresentada para aceite.
+
+## 8. Contato
+
+Dúvidas, sugestões ou problemas podem ser relatados no repositório do projeto: `github.com/fiik-br/EditFiikFlows/issues`.

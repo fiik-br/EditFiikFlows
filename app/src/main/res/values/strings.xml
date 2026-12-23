@@ -187,6 +187,13 @@
     <string name="update_download">Baixar e instalar</string>
     <string name="update_later">Agora não</string>
 
+    <string name="terms_title">Termos de Uso e Privacidade</string>
+    <string name="terms_accept">Aceitar e continuar</string>
+    <string name="terms_decline">Sair</string>
+    <string name="terms_declined">É necessário aceitar os termos para usar o app.</string>
+    <string name="terms_view">Termos e privacidade</string>
+    <string name="terms_close">Fechar</string>
+
     <string name="mask_section_title">Recorte do objeto</string>
     <string name="mask_brush">Pincel de seleção</string>
     <string name="mask_size">Tamanho do pincel: %1$d</string>
