@@ -1,0 +1,37 @@
+# Terms of Use
+
+Last updated: December 23, 2026 · Version 1
+
+Welcome to **Text3D Editor** (EditFiikFlows). These Terms of Use govern the use of the application. By tapping **Accept and continue**, you state that you have read and agree to these terms and to the Privacy Policy.
+
+## 1. The application
+
+Text3D Editor is a free and open-source application (GPLv3 license) for creating, editing and exporting text and animations to video and images directly on your device. The source code is available at `github.com/fiik-br/EditFiikFlows`.
+
+## 2. License
+
+The application code is distributed under the GNU General Public License v3.0 (GPLv3), as stated in the repository's `LICENSE` file. Content you create (texts, images, audio and videos) belongs to you; the application claims no rights over it.
+
+## 3. Acceptable use
+
+You agree to use the application only for lawful purposes and not to use it to create, store or share content that violates the rights of third parties or applicable law. You are responsible for the content you import, edit and export.
+
+## 4. Updates
+
+The application may query GitHub to check for and download new versions when you request it or when you open the app. Installing an update depends on your confirmation and on your device's permissions.
+
+## 5. Disclaimer of warranties
+
+The application is provided **as is**, without warranties of any kind, express or implied, including fitness for a particular purpose or freedom from errors. You use the application at your own risk and should keep copies of your important content.
+
+## 6. Limitation of liability
+
+To the fullest extent permitted by law, the application's authors and contributors are not liable for direct or indirect losses or damages arising from the use of or inability to use the application, including loss of data or exported files.
+
+## 7. Changes to these terms
+
+These terms may be updated along with new versions of the application. When there is a relevant change, a new version of the document will be presented for acceptance.
+
+## 8. Contact
+
+Questions, suggestions or problems can be reported in the project repository: `github.com/fiik-br/EditFiikFlows/issues`.

@@ -1,0 +1,45 @@
+# Privacy Policy
+
+Last updated: December 23, 2026 · Version 1
+
+This policy explains what data **Text3D Editor** (EditFiikFlows) uses and how it stays on your device.
+
+## Summary
+
+- The application **has no accounts, login, ads, tracking or analytics**.
+- Your projects are stored **locally on the device**.
+- No content from your projects is sent to the developers.
+
+## Data stored on the device
+
+- **Projects**: names, texts, images, audio, cutout selections (masks), effects and settings are saved in the application's internal storage.
+- **Preferences**: acceptance of these terms and of the Terms of Use is recorded locally.
+- This data remains on your device and is removed when you uninstall the application. Files exported to the gallery (images in Pictures and videos in Movies) remain on the device until you delete them.
+
+## File and media access
+
+When you choose an image or audio file, Android's own file picker provides only the file you selected. Exporting images and videos to the gallery requires storage permission only on older Android versions (up to Android 9); on newer versions the system media API is used.
+
+## Internet access
+
+The application uses the internet **only to check for and download updates** from GitHub (domains `api.github.com` and `github.com`, plus the download server where the release files are hosted). No project data is sent in those requests. As with any internet access, GitHub receives technical connection information (such as IP address and client data), subject to GitHub's own Privacy Policy.
+
+## Installing updates
+
+To install an update downloaded by the application, Android may request permission to install unknown apps. It is used only when you choose to update, and the application opens the system installer.
+
+## Data sharing
+
+The application **does not sell, rent or share** your data with third parties. There is no collection of personal data and no information is sent to the developers' servers.
+
+## Children
+
+The application does not collect data from any user, including children.
+
+## Changes to this policy
+
+This policy may be updated along with new versions of the application. Relevant changes will be presented for a new acceptance.
+
+## Contact
+
+Privacy questions can be posted at: `github.com/fiik-br/EditFiikFlows/issues`.

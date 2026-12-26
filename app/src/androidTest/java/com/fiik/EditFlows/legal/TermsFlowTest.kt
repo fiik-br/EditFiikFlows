@@ -8,6 +8,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.fiik.EditFlows.ProjectsActivity
+import com.fiik.EditFlows.R
 import com.fiik.EditFlows.update.ReleaseNotesRenderer
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -38,11 +39,13 @@ class TermsFlowTest {
     fun documentsHaveBothSectionsAndRender() {
         val terms = LegalDocuments.termsOfUse(context)
         val privacy = LegalDocuments.privacyPolicy(context)
-        assertTrue(terms.contains("Termos de Uso"))
-        assertTrue(privacy.contains("Política de Privacidade"))
+        val termsTitle = terms.lineSequence().first().removePrefix("# ").trim()
+        val privacyTitle = privacy.lineSequence().first().removePrefix("# ").trim()
+        assertTrue(termsTitle.isNotBlank())
+        assertTrue(privacyTitle.isNotBlank())
         val text = ReleaseNotesRenderer.render(context, LegalDocuments.combined(context)).toString()
-        assertTrue(text.contains("Termos de Uso"))
-        assertTrue(text.contains("Política de Privacidade"))
+        assertTrue(text.contains(termsTitle))
+        assertTrue(text.contains(privacyTitle))
         assertFalse("Marcador de heading não deveria aparecer", text.contains("##"))
         assertFalse("Negrito markdown não deveria aparecer", text.contains("**"))
     }
@@ -55,11 +58,19 @@ class TermsFlowTest {
             val device = UiDevice.getInstance(instrumentation)
             assertTrue(
                 "Diálogo de termos não apareceu",
-                device.wait(Until.hasObject(By.text("Termos de Uso e Privacidade")), 5000)
+                device.wait(
+                    Until.hasObject(By.text(context.getString(R.string.terms_title))),
+                    5000
+                )
             )
+            val termsHeading = LegalDocuments.termsOfUse(context)
+                .lineSequence()
+                .first()
+                .removePrefix("# ")
+                .trim()
             assertTrue(
                 "Texto dos termos não apareceu no diálogo",
-                device.wait(Until.hasObject(By.textContains("Termos de Uso")), 3000)
+                device.wait(Until.hasObject(By.textContains(termsHeading)), 3000)
             )
             val accept = device.wait(Until.findObject(By.res("android:id/button1")), 4000)
             assertNotNull("Botão de aceite não encontrado", accept)
@@ -87,7 +98,7 @@ class TermsFlowTest {
             instrumentation.waitForIdleSync()
             assertNull(
                 "Diálogo de termos não deveria reaparecer",
-                device.findObject(By.text("Termos de Uso e Privacidade"))
+                device.findObject(By.text(context.getString(R.string.terms_title)))
             )
         } finally {
             scenario.close()

@@ -41,7 +41,12 @@ class ColorPickerFlowTest {
             }
             assertTrue(
                 "Diálogo de cor não abriu",
-                device.wait(Until.hasObject(By.text("Cor do texto")), 4000)
+                device.wait(
+                    Until.hasObject(
+                        By.text(instrumentation.targetContext.getString(R.string.text_color_title))
+                    ),
+                    4000
+                )
             )
             // O campo hex do diálogo reflete a cor atual da prévia
             instrumentation.waitForIdleSync()

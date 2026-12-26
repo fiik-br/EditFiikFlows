@@ -213,10 +213,47 @@
     <string name="mask_erase">Modo remover</string>
     <string name="mask_effect_behind">Texto atrás do objeto</string>
     <string name="mask_clear">Limpar seleção</string>
+    <string name="mask_select_all">Selecionar tudo</string>
+    <string name="mask_invert">Inverter</string>
+    <string name="mask_feather">Suavizar bordas</string>
     <string name="mask_no_image">Importe uma imagem para recortar.</string>
     <string name="mask_brush_hint">Arraste sobre a imagem para selecionar o objeto.</string>
     <string name="mask_cleared_on_image">Nova imagem: a seleção de recorte foi limpa.</string>
 
+    <string name="undo">Desfazer</string>
+    <string name="redo">Refazer</string>
+    <string name="undo_symbol">↶</string>
+    <string name="redo_symbol">↷</string>
+    <string name="editor_content_description">Área de edição da imagem</string>
+
+    <string name="tool_text_size_value">Tamanho: %1$s</string>
+    <string name="tool_outline_width_value">Contorno: %1$s</string>
+    <string name="tool_opacity_value">Opacidade: %1$d%%</string>
+    <string name="tool_letter_spacing_value">Espaçamento: %1$.2f em</string>
+
+    <string name="backup_projects">Fazer backup (.zip)</string>
+    <string name="restore_projects">Restaurar backup (.zip)</string>
+    <string name="backup_file_name">EditFlows-backup.zip</string>
+    <string name="backup_success">Backup criado com %1$d projeto(s).</string>
+    <string name="backup_empty">Nenhum projeto para incluir no backup.</string>
+    <string name="backup_error">Não foi possível criar o backup.</string>
+    <string name="restore_success">Backup restaurado: %1$d projeto(s).</string>
+    <string name="restore_empty">Nenhum projeto válido encontrado no backup.</string>
+    <string name="restore_error">Não foi possível restaurar o backup.</string>
+    <string name="default_project_name">Projeto</string>
+    <string name="project_copy_suffix"> (cópia)</string>
+    <string name="default_layer_text">Texto</string>
+    <string name="default_layer_name">Texto %1$d</string>
+
+    <string name="update_dont_disturb">Não perturbe</string>
+    <string name="update_dont_disturb_enabled">Avisos automáticos de atualização desativados. Use o menu para reativar.</string>
+    <string name="update_dont_disturb_disabled">Avisos automáticos de atualização reativados.</string>
+    <string name="dont_disturb_menu">Não perturbe atualizações</string>
+    <string name="update_checksum_failed">O arquivo baixado não confere com a soma SHA-256 da release. Download descartado.</string>
+    <string name="update_checksum_missing">A release não informou a soma SHA-256 do APK. Download descartado.</string>
+
+    <string name="timeline_empty_hint">Importe uma imagem e adicione texto para animar</string>
+    <string name="effect_fallback">Efeito</string>
     <string name="footer_duration_label">Projeto</string>
     <string name="project_info_hint">Ctrl+D</string>
 </resources>

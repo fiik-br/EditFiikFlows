@@ -37,7 +37,12 @@ class EffectsFlowTest {
             instrumentation.waitForIdleSync()
             assertTrue(
                 "Linha do efeito não apareceu",
-                device.wait(Until.hasObject(By.text("Digitação")), 4000)
+                device.wait(
+                    Until.hasObject(
+                        By.text(instrumentation.targetContext.getString(R.string.effect_typewriter))
+                    ),
+                    4000
+                )
             )
         } finally {
             scenario.close()

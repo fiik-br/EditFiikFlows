@@ -77,7 +77,9 @@ class EditorFlowTest {
                 activity.findViewById<View>(R.id.keyframeButton).performClick()
             }
             val addKeyframe = device.wait(
-                Until.findObject(By.text("Adicionar keyframe aqui")),
+                Until.findObject(
+                    By.text(instrumentation.targetContext.getString(R.string.add_keyframe))
+                ),
                 4000
             )
             assertNotNull("Menu de keyframe não apareceu", addKeyframe)

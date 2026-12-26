@@ -32,8 +32,19 @@ class MusicFlowTest {
             scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.musicButton).performClick()
             }
-            assertTrue(device.wait(Until.hasObject(By.text("Adicionar música")), 4000))
-            assertTrue(device.wait(Until.hasObject(By.text("Volume da música")), 4000))
+            val context = instrumentation.targetContext
+            assertTrue(
+                device.wait(
+                    Until.hasObject(By.text(context.getString(R.string.add_music))),
+                    4000
+                )
+            )
+            assertTrue(
+                device.wait(
+                    Until.hasObject(By.text(context.getString(R.string.music_volume))),
+                    4000
+                )
+            )
         } finally {
             scenario.close()
         }
