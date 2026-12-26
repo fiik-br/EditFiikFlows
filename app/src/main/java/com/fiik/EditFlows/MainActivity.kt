@@ -37,6 +37,7 @@ import com.fiik.EditFlows.io.VideoPresets
 import com.fiik.EditFlows.io.VideoQuality
 import com.fiik.EditFlows.io.VideoResolution
 import com.fiik.EditFlows.render.RasterLimitException
+import com.fiik.EditFlows.share.MediaShare
 import com.fiik.EditFlows.timeline.TimeFormat
 import com.fiik.EditFlows.ui.EditorToolsController
 import com.fiik.EditFlows.ui.EffectsToolsController
@@ -528,8 +529,8 @@ class MainActivity : AppCompatActivity() {
         viewModel.setBusy(true)
         viewModel.executeIo {
             try {
-                ImageExporter(this).export(background, layers, format, timeMs)
-                showExportResult(R.string.export_success)
+                val uri = ImageExporter(this).export(background, layers, format, timeMs)
+                showExportResult(R.string.export_success, uri, format.mimeType)
             } catch (_: OutOfMemoryError) {
                 showExportResult(R.string.export_memory_error)
             } catch (_: RasterLimitException) {
@@ -541,11 +542,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showExportResult(message: Int) {
+    private fun showExportResult(message: Int, shareUri: Uri? = null, mimeType: String? = null) {
         mainHandler.post {
             viewModel.setBusy(false)
             if (!isDestroyed) {
-                Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
+                val snackbar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+                if (shareUri != null && mimeType != null) {
+                    snackbar.setAction(R.string.share) { shareMedia(shareUri, mimeType) }
+                }
+                snackbar.show()
+            }
+        }
+    }
+
+    private fun shareMedia(uri: Uri, mimeType: String) {
+        try {
+            startActivity(MediaShare.chooser(this, uri, mimeType))
+        } catch (error: Exception) {
+            Log.e("Text3DEditor", "Nenhum app para compartilhar", error)
+            if (!isDestroyed) {
+                Snackbar.make(binding.root, R.string.share_unavailable, Snackbar.LENGTH_LONG)
+                    .show()
             }
         }
     }
@@ -887,7 +904,7 @@ class MainActivity : AppCompatActivity() {
                 dismissVideoDialog()
                 viewModel.consumeVideoExportResult()
                 Snackbar.make(binding.root, R.string.video_export_success, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.open) { openVideo(state.uri) }
+                    .setAction(R.string.share) { shareMedia(state.uri, "video/mp4") }
                     .show()
             }
             is VideoExportState.Failure -> {
@@ -972,19 +989,6 @@ class MainActivity : AppCompatActivity() {
         videoDialog = null
         videoProgressBar = null
         videoProgressLabel = null
-    }
-
-    private fun openVideo(uri: Uri) {
-        try {
-            startActivity(
-                Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(uri, "video/mp4")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            )
-        } catch (error: Exception) {
-            Log.e("Text3DEditor", "Nenhum app de vídeo disponível", error)
-            Snackbar.make(binding.root, R.string.video_open_error, Snackbar.LENGTH_LONG).show()
-        }
     }
 
     private fun showLayerActions(id: Long, anchor: View) {

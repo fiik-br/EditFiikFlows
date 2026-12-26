@@ -59,6 +59,9 @@
     <string name="export_png">PNG — sem perdas</string>
     <string name="export_jpg">JPG — qualidade 95</string>
     <string name="export_success">Imagem salva na galeria.</string>
+    <string name="share">Compartilhar</string>
+    <string name="share_chooser_title">Compartilhar com</string>
+    <string name="share_unavailable">Nenhum aplicativo disponível para compartilhar.</string>
     <string name="export_error">Não foi possível exportar a imagem.</string>
     <string name="export_memory_error">Memória insuficiente para exportar nessa resolução.</string>
     <string name="storage_permission_error">Permissão de armazenamento necessária para salvar na galeria.</string>
@@ -109,8 +112,6 @@
     <string name="video_export_success">Vídeo salvo na galeria.</string>
     <string name="video_export_error">Não foi possível exportar o vídeo neste dispositivo.</string>
     <string name="export_cancelled">Exportação cancelada.</string>
-    <string name="video_open_error">Nenhum aplicativo de vídeo disponível.</string>
-    <string name="open">Abrir</string>
 
     <string name="effects_tab">Efeitos</string>
     <string name="effect_typewriter">Digitação</string>
