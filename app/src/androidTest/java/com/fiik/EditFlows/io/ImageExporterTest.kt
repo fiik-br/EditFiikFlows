@@ -7,12 +7,20 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fiik.EditFlows.model.TextLayer
+import com.fiik.EditFlows.grantLegacyStoragePermission
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ImageExporterTest {
+
+    @Before
+    fun grantStoragePermission() {
+        grantLegacyStoragePermission()
+    }
+
     @Test
     fun exportsPngAndJpegAtOriginalResolution() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

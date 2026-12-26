@@ -10,7 +10,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fiik.EditFlows.audio.AudioSegment
 import com.fiik.EditFlows.audio.AudioTrack
 import com.fiik.EditFlows.model.TextLayer
+import com.fiik.EditFlows.grantLegacyStoragePermission
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -18,6 +20,12 @@ import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class VideoExporterAudioTest {
+
+    @Before
+    fun grantStoragePermission() {
+        grantLegacyStoragePermission()
+    }
+
     @Test
     fun exportsMp4WithAudioTrack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

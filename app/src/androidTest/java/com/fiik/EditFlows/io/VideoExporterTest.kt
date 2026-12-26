@@ -9,14 +9,22 @@ import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fiik.EditFlows.model.TextLayer
+import com.fiik.EditFlows.grantLegacyStoragePermission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class VideoExporterTest {
+
+    @Before
+    fun grantStoragePermission() {
+        grantLegacyStoragePermission()
+    }
+
     @Test
     fun exportsShortMp4WithRequestedSettings() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -69,7 +77,12 @@ class VideoExporterTest {
                 null
             )?.use { cursor ->
                 assertTrue(cursor.moveToFirst())
-                assertEquals("video/mp4", cursor.getString(0))
+                val mime = cursor.getString(0)
+                // Alguns MediaProvider antigos (ex.: API 27) catalogam MP4 como video/avc.
+                assertTrue(
+                    "MIME inesperado: $mime",
+                    mime == "video/mp4" || mime == "video/avc"
+                )
             }
         } finally {
             context.contentResolver.delete(uri, null, null)
