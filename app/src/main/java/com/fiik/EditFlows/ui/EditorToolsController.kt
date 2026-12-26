@@ -137,8 +137,27 @@ class EditorToolsController(
         binding.toolsStyle.maskEffectCheckBox.setOnCheckedChangeListener { _, checked ->
             if (!updatingControls) viewModel.setMaskEffectEnabled(checked)
         }
+        binding.toolsStyle.maskSelectAllButton.setOnClickListener {
+            viewModel.selectAllMask()
+            binding.editorView.setMask(viewModel.mask, viewModel.maskEffectEnabled)
+        }
+        binding.toolsStyle.maskInvertButton.setOnClickListener {
+            viewModel.invertMask()
+            binding.editorView.setMask(viewModel.mask, viewModel.maskEffectEnabled)
+        }
+        binding.toolsStyle.maskFeatherButton.setOnClickListener {
+            viewModel.featherMask()
+            binding.editorView.setMask(viewModel.mask, viewModel.maskEffectEnabled)
+        }
         binding.toolsStyle.maskClearButton.setOnClickListener {
-            if (!updatingControls) viewModel.clearMask()
+            if (!updatingControls) {
+                viewModel.clearMask()
+                if (binding.editorView.maskBrushActive) {
+                    binding.editorView.maskBrushActive = false
+                    binding.toolsStyle.maskBrushButton.isChecked = false
+                }
+                binding.editorView.setMask(viewModel.mask, viewModel.maskEffectEnabled)
+            }
         }
         fun applyHexLive(input: android.widget.EditText, apply: (Int) -> Unit) {
             input.doAfterTextChanged { editable ->
@@ -264,7 +283,10 @@ class EditorToolsController(
             binding.toolsText.fontSpinner.setSelection(fontPosition)
         }
         binding.toolsText.textSizeSlider.setRangeSafely(1f, unit * 2f, layer.textSizePx)
-        binding.toolsText.textSizeValue.text = "Tamanho: ${layer.textSizePx.asPixels()}"
+        binding.toolsText.textSizeValue.text = binding.root.context.getString(
+            R.string.tool_text_size_value,
+            layer.textSizePx.asPixels()
+        )
         binding.toolsText.alignmentGroup.check(
             when (layer.alignment) {
                 LayerTextAlign.LEFT -> R.id.alignLeftButton
@@ -293,18 +315,19 @@ class EditorToolsController(
             layer.outlineWidthPx
         )
         binding.toolsStyle.outlineWidthSlider.isEnabled = layer.outlineWidthPx > 0f
-        binding.toolsStyle.outlineWidthValue.text = "Contorno: ${layer.outlineWidthPx.asPixels()}"
+        binding.toolsStyle.outlineWidthValue.text = binding.root.context.getString(
+            R.string.tool_outline_width_value,
+            layer.outlineWidthPx.asPixels()
+        )
         binding.toolsStyle.shadowCheckBox.isChecked = layer.shadow
         binding.toolsStyle.opacitySlider.setValueSafely(layer.opacity)
         binding.toolsStyle.letterSpacingSlider.setValueSafely(layer.letterSpacingEm)
-        binding.toolsStyle.opacityValue.text = String.format(
-            Locale.getDefault(),
-            "Opacidade: %.0f%%",
-            layer.opacity * 100f
+        binding.toolsStyle.opacityValue.text = binding.root.context.getString(
+            R.string.tool_opacity_value,
+            (layer.opacity * 100f).roundToInt()
         )
-        binding.toolsStyle.letterSpacingValue.text = String.format(
-            Locale.getDefault(),
-            "Espaçamento: %.2f em",
+        binding.toolsStyle.letterSpacingValue.text = binding.root.context.getString(
+            R.string.tool_letter_spacing_value,
             layer.letterSpacingEm
         )
         // Estado da máscara (nível projeto): reflete sem disparar loop.

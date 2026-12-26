@@ -368,7 +368,7 @@ class TimelineView @JvmOverloads constructor(
         if (layers.isEmpty()) {
             val centerY = rulerHeight + audioOffset + rowHeight / 2f + 5f * density
             canvas.drawText(
-                "Importe uma imagem e adicione texto para animar",
+                context.getString(R.string.timeline_empty_hint),
                 width / 2f,
                 centerY,
                 hintPaint

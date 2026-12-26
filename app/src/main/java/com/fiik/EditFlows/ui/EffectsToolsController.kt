@@ -114,7 +114,7 @@ class EffectsToolsController(
             val name = TextView(context).apply {
                 text = layer.effects.firstOrNull { it.id == effectId }
                     ?.type?.let(::labelFor)
-                    ?: "Efeito"
+                    ?: context.getString(R.string.effect_fallback)
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 14f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)

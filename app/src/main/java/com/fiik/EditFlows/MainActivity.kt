@@ -152,13 +152,19 @@ class MainActivity : AppCompatActivity() {
 
         binding.importButton.setOnClickListener { confirmImageReplacement() }
         binding.exportButton.setOnClickListener { showExportDialog() }
+        binding.undoButton.setOnClickListener {
+            pausePlayback()
+            viewModel.undo()
+        }
+        binding.redoButton.setOnClickListener {
+            pausePlayback()
+            viewModel.redo()
+        }
         binding.timelinePanel.addTextButton.setOnClickListener { viewModel.addText() }
         binding.editorView.onLayerSelected = viewModel::selectLayer
         binding.editorView.onPixelSampled = { color -> viewModel.updateSelected { it.copy(color = color) } }
-        binding.editorView.onMaskEdited = {
-            viewModel.markDirty()
-            viewModel.saveNow(force = false)
-        }
+        binding.editorView.onMaskEditStarted = { viewModel.beginMaskEdit() }
+        binding.editorView.onMaskEdited = { viewModel.onMaskStrokeFinished() }
         binding.editorView.onBlankTouched = viewModel::clearSelection
         binding.editorView.onLayerEdited = viewModel::updateLayer
         binding.editorView.onRenderError = {
@@ -885,6 +891,8 @@ class MainActivity : AppCompatActivity() {
         val locked = state.busy || videoRunning
         binding.importButton.isEnabled = !locked
         binding.exportButton.isEnabled = state.hasImage && !locked
+        binding.undoButton.isEnabled = state.canUndo && !locked
+        binding.redoButton.isEnabled = state.canRedo && !locked
         binding.timelinePanel.addTextButton.isEnabled = state.hasImage && !locked
         binding.timelinePanel.playButton.isEnabled = state.hasImage && !locked
         binding.timelinePanel.durationButton.isEnabled = state.hasImage && !locked

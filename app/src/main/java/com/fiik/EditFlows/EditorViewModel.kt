@@ -90,6 +90,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     private val history = UndoHistory<HistorySnapshot>()
     private var currentMaskSnapshot: MaskSnapshot? = null
+    @Volatile
+    private var currentBackgroundFile: String? = null
+
+    @Volatile
+    private var backgroundDirty = false
+
+    @Volatile
+    private var backgroundVersion = 0
 
     val state: LiveData<EditorUiState> = mutableState
     val videoExport: LiveData<VideoExportState> = mutableVideoState
@@ -114,6 +122,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun setImage(uri: Uri, bitmap: Bitmap) {
         imageUri = uri
         background = bitmap
+        backgroundDirty = true
+        backgroundVersion++
         document.resetImage(bitmap.width, bitmap.height)
         playheadMs = 0L
         // Uma nova imagem invalida a seleção anterior (dimensões não batem).
@@ -131,7 +141,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addText() {
         val before = captureSnapshot()
-        if (document.hasImage) document.addLayer()
+        if (document.hasImage) {
+            val app = getApplication<Application>()
+            val id = document.nextIdSnapshot()
+            document.addLayer(
+                text = app.getString(R.string.default_layer_text),
+                name = app.getString(R.string.default_layer_name, id)
+            )
+        }
         recordIfChanged(before)
         markDirty()
         publish()
@@ -140,8 +157,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** --- Projetos --- */
 
     fun createProject(durationMs: Long = EditorDocument.DEFAULT_DURATION_MS) {
+        val defaultName = getApplication<Application>().getString(R.string.default_project_name)
         executeIo {
-            openProject(store.create("Projeto", durationMs).id)
+            openProject(store.create(defaultName, durationMs).id)
         }
     }
 
@@ -153,7 +171,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val maskSnapshot = maskBitmap?.let { encodeMaskSnapshot(it) }
             val audioTrack = data.audio?.let { audio ->
                 AudioTrack(
-                    uri = "file://${audio.file}",
+                    uri = Uri.fromFile(store.audioFile(data.id, audio.file)).toString(),
                     name = audio.name,
                     startMs = audio.startMs,
                     segments = audio.segments,
@@ -175,6 +193,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                     selectedId = data.selectedId
                 )
                 background = decodedBitmap
+                currentBackgroundFile = data.image?.file
+                backgroundDirty = false
+                backgroundVersion++
                 mask = maskBitmap
                 currentMaskSnapshot = if (maskBitmap != null) maskSnapshot else null
                 maskEffectEnabled = data.maskEffectEnabled
@@ -189,28 +210,43 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     /** Salva o projeto aberto; com `force = false` só se estiver dirty. */
     fun saveNow(force: Boolean) {
-        projectId ?: return
+        val id = projectId ?: return
         if (saving) return
         if (!force && !dirty) return
         dirty = false
         saving = true
         publish(saveState = ProjectSaveState.Saving)
+        val bgBitmap = background
+        val bgFileBefore = currentBackgroundFile
+        val needsBackgroundSave = backgroundDirty
+        val bgVersion = backgroundVersion
         executeIo {
             try {
-                val currentId = projectId
-                if (currentId != null) {
-                    val currentMask = mask
-                    if (currentMask != null && !currentMask.isRecycled) {
-                        store.saveMask(currentId, currentMask)
-                    } else {
-                        store.deleteMask(currentId)
+                var bgFile = bgFileBefore
+                if (bgBitmap != null && !bgBitmap.isRecycled &&
+                    (needsBackgroundSave || bgFileBefore == null)
+                ) {
+                    val media = store.saveBackground(id, bgBitmap)
+                    if (media.file.isNotEmpty()) {
+                        bgFile = media.file
+                        if (bgVersion == backgroundVersion) {
+                            currentBackgroundFile = media.file
+                            backgroundDirty = false
+                        }
                     }
                 }
-                store.save(buildSnapshot())
+                val currentMask = mask
+                if (currentMask != null && !currentMask.isRecycled) {
+                    store.saveMask(id, currentMask)
+                } else {
+                    store.deleteMask(id)
+                }
+                store.save(buildSnapshot(bgFile ?: ProjectStore.BACKGROUND_FILE))
                 mainHandler.post { saving = false; publish(saveState = ProjectSaveState.Saved) }
             } catch (error: Exception) {
                 Log.e("Text3DEditor", "Falha ao salvar", error)
                 dirty = true
+                backgroundDirty = true
                 mainHandler.post { saving = false; publish(saveState = ProjectSaveState.Error) }
             }
         }
@@ -331,7 +367,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         } ?: return
         val before = captureSnapshot()
         val maxSide = 256
-        val scale = min(1f, maxSide.toFloat() / maxOf(width, height))
+        val scale = min(0.25f, maxSide.toFloat() / maxOf(width, height))
         val smallWidth = (width * scale).roundToInt().coerceAtLeast(1)
         val smallHeight = (height * scale).roundToInt().coerceAtLeast(1)
         val small = Bitmap.createScaledBitmap(current, smallWidth, smallHeight, true)
@@ -375,7 +411,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     val projectName: String? get() = name
     private var audioPeaks: List<Float> = emptyList()
 
-    private fun buildSnapshot(): ProjectData {
+    private fun buildSnapshot(imageFile: String = ProjectStore.BACKGROUND_FILE): ProjectData {
         val audio = document.audio
         return ProjectData(
             id = projectId ?: "new-project",
@@ -387,7 +423,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             selectedId = document.selectedId,
             image = if (document.hasImage) {
                 ProjectMedia(
-                    file = ProjectStore.BACKGROUND_FILE,
+                    file = imageFile,
                     originalName = null,
                     width = document.imageWidth,
                     height = document.imageHeight
@@ -395,7 +431,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             } else null,
             audio = audio?.let { track ->
                 ProjectAudio(
-                    file = track.uri.removePrefix("file://").ifBlank { ProjectStore.AUDIO_FILE },
+                    file = ProjectStore.AUDIO_FILE,
                     name = track.name,
                     startMs = track.startMs,
                     segments = track.segments,
@@ -459,7 +495,8 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun duplicateLayer(id: Long) {
         val before = captureSnapshot()
-        document.duplicate(id)
+        val suffix = getApplication<Application>().getString(R.string.project_copy_suffix)
+        document.duplicate(id, suffix)
         recordIfChanged(before)
         markDirty()
         publish()
@@ -658,10 +695,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun restoreMask(snapshot: MaskSnapshot?, effectEnabled: Boolean) {
+        val oldMask = mask
         maskEffectEnabled = effectEnabled
         if (snapshot == null) {
             mask = null
             currentMaskSnapshot = null
+            oldMask?.takeIf { !it.isRecycled }?.recycle()
             return
         }
         val decoded = try {
@@ -682,6 +721,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             mask = decoded
             currentMaskSnapshot = snapshot
         }
+        oldMask?.takeIf { !it.isRecycled && it !== decoded }?.recycle()
     }
 
     private fun captureSnapshot(): HistorySnapshot = HistorySnapshot(

@@ -227,13 +227,16 @@ data class TextLayer(
             id: Long,
             imageWidth: Int,
             imageHeight: Int,
-            durationMs: Long = DEFAULT_CLIP_MS
+            durationMs: Long = DEFAULT_CLIP_MS,
+            text: String = "Texto",
+            name: String = "Texto $id"
         ): TextLayer {
             require(imageWidth > 0 && imageHeight > 0)
             val unit = min(imageWidth, imageHeight).toFloat()
             return TextLayer(
                 id = id,
-                name = "Texto $id",
+                name = name,
+                text = text,
                 textSizePx = unit * 0.12f,
                 xPx = imageWidth / 2f,
                 yPx = imageHeight / 2f,

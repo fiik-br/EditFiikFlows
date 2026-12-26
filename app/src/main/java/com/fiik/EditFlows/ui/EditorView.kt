@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import com.fiik.EditFlows.R
 import com.fiik.EditFlows.model.TextLayer
 import com.fiik.EditFlows.render.RasterLimitException
 import com.fiik.EditFlows.render.TextRenderer
@@ -41,6 +42,9 @@ class EditorView @JvmOverloads constructor(
 
     /** true = remover da seleção; false = adicionar. */
     var maskErase = false
+
+    /** Chamado ao iniciar um traço do pincel (para o desfazer). */
+    var onMaskEditStarted: (() -> Unit)? = null
 
     /** Chamado no fim do traço do pincel (marcar dirty + persistir). */
     var onMaskEdited: (() -> Unit)? = null
@@ -122,7 +126,7 @@ class EditorView @JvmOverloads constructor(
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "Área de edição da imagem"
+        contentDescription = context.getString(R.string.editor_content_description)
     }
 
     fun setContent(background: Bitmap?, layers: List<TextLayer>, selectedId: Long?) {
@@ -162,7 +166,7 @@ class EditorView @JvmOverloads constructor(
         canvas.drawColor(0xFF0C0C0E.toInt())
         val bitmap = background
         if (bitmap == null || bitmap.isRecycled) {
-            canvas.drawText("Importe uma imagem para começar", width / 2f, height / 2f, placeholderPaint)
+            canvas.drawText(context.getString(R.string.empty_editor), width / 2f, height / 2f, placeholderPaint)
             return
         }
 
@@ -308,6 +312,7 @@ class EditorView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 paintingMask = true
+                onMaskEditStarted?.invoke()
                 val p = floatArrayOf(event.x, event.y)
                 inversePreviewMatrix.mapPoints(p)
                 lastImageX = p[0]

@@ -85,9 +85,17 @@ class EditorDocument {
         this.nextId = maxOf(nextId, minimumNext)
     }
 
-    fun addLayer(): TextLayer {
+    fun addLayer(text: String = "Texto", name: String? = null): TextLayer {
         check(hasImage) { "Import an image first" }
-        val layer = TextLayer.create(nextId++, imageWidth, imageHeight, durationMs)
+        val id = nextId++
+        val layer = TextLayer.create(
+            id = id,
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
+            durationMs = durationMs,
+            text = text,
+            name = name ?: "Texto $id"
+        )
         mutableLayers += layer
         selectedId = layer.id
         return layer
@@ -124,7 +132,7 @@ class EditorDocument {
         return true
     }
 
-    fun duplicate(id: Long): TextLayer? {
+    fun duplicate(id: Long, copySuffix: String = " (cópia)"): TextLayer? {
         val index = mutableLayers.indexOfFirst { it.id == id }
         if (index < 0) return null
         val source = mutableLayers[index]
@@ -132,7 +140,7 @@ class EditorDocument {
         val offsetY = imageHeight * 0.03f
         val copy = source.copy(
             id = nextId++,
-            name = "${source.name} (cópia)",
+            name = source.name + copySuffix,
             xPx = source.xPx + offsetX,
             yPx = source.yPx + offsetY,
             keyframes = source.keyframes.map {
