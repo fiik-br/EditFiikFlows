@@ -18,13 +18,15 @@ object UpdateFlow {
         info: UpdateInfo?,
         localVersion: String,
         lastSeenVersion: String?,
-        updatedInstall: Boolean
+        updatedInstall: Boolean,
+        dontDisturb: Boolean = false
     ): UpdateAction {
         if (info == null) return UpdateAction.None
         if (UpdateChecker.isNewer(info.versionName, localVersion)) {
-            return UpdateAction.OfferUpdate(info)
+            return if (dontDisturb) UpdateAction.None else UpdateAction.OfferUpdate(info)
         }
         if (info.versionName != localVersion) return UpdateAction.None
+        if (dontDisturb) return UpdateAction.None
         if (shouldShowWhatsNew(info, localVersion, lastSeenVersion, updatedInstall)) {
             return UpdateAction.ShowWhatsNew(info)
         }

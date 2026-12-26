@@ -9,6 +9,10 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+
+/** Resultado do download com validação de integridade do APK. */
+enum class ApkDownloadResult { Success, Failed, ChecksumMismatch, MissingChecksum }
 
 /** Baixa o APK de uma release e abre o instalador do Android. */
 object AppUpdater {
@@ -27,7 +31,7 @@ object AppUpdater {
                 connection.readTimeout = 60000
                 connection.instanceFollowRedirects = false
                 try {
-                    when (val code = connection.responseCode) {
+                    when (connection.responseCode) {
                         in 300..399 -> {
                             currentUrl = connection.getHeaderField("Location") ?: return false
                         }
@@ -48,6 +52,55 @@ object AppUpdater {
         } catch (error: Exception) {
             return false
         }
+    }
+
+    /** Calcula o SHA-256 de um arquivo em hexadecimal minúsculo. */
+    fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Confere o SHA-256 de um arquivo já baixado contra o hash esperado. */
+    fun verifyApk(file: File, expectedSha256: String?): ApkDownloadResult {
+        if (!file.isFile) return ApkDownloadResult.Failed
+        val expected = UpdateChecker.normalizeSha256(expectedSha256)
+            ?: return ApkDownloadResult.MissingChecksum
+        val actual = try {
+            sha256(file)
+        } catch (error: Exception) {
+            return ApkDownloadResult.Failed
+        }
+        return if (actual == expected) {
+            ApkDownloadResult.Success
+        } else {
+            ApkDownloadResult.ChecksumMismatch
+        }
+    }
+
+    /**
+     * Baixa o APK e valida contra o SHA-256 esperado. Um hash ausente ou
+     * divergente descarta o arquivo (falha fechada).
+     */
+    fun downloadVerified(
+        url: String,
+        dest: File,
+        expectedSha256: String?
+    ): ApkDownloadResult {
+        if (!downloadApk(url, dest)) {
+            dest.delete()
+            return ApkDownloadResult.Failed
+        }
+        val result = verifyApk(dest, expectedSha256)
+        if (result != ApkDownloadResult.Success) dest.delete()
+        return result
     }
 
     /** Pode solicitar instalação de apps (Android 8+ exige a permissão concedida pelo usuário). */

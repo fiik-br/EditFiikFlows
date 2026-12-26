@@ -25,25 +25,56 @@ object UpdateChecker {
         if (tagName.isEmpty()) return null
         val title = obj.optString("name", "").trim().ifEmpty { tagName }
         val notes = obj.optString("body", "")
+        val apk = findApkAsset(obj.optJSONArray("assets"))
         return UpdateInfo(
             versionName = tagName.removePrefix("v").removePrefix("V"),
             tagName = tagName,
             title = title,
             notes = notes,
-            apkUrl = findApkAssetUrl(obj.optJSONArray("assets"))
+            apkUrl = apk?.url,
+            apkSha256 = apk?.sha256 ?: extractSha256(notes)
         )
     }
 
+    /** Asset `.apk` selecionado: URL de download e SHA-256 (se informado). */
+    data class ApkAsset(val url: String, val sha256: String?)
+
     /** Primeiro asset `.apk` (case-insensitive) com URL de download. */
-    fun findApkAssetUrl(assets: JSONArray?): String? {
+    fun findApkAsset(assets: JSONArray?): ApkAsset? {
         if (assets == null) return null
         for (i in 0 until assets.length()) {
             val asset = assets.optJSONObject(i) ?: continue
             val name = asset.optString("name", "")
             val url = asset.optString("browser_download_url", "")
-            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) return url
+            if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) {
+                val digest = if (asset.isNull("digest")) "" else asset.optString("digest", "")
+                val fromDigest = digest.trim()
+                    .takeIf { it.startsWith("sha256:", ignoreCase = true) }
+                    ?.substringAfter(':')
+                    ?.let(::normalizeSha256)
+                return ApkAsset(url, fromDigest)
+            }
         }
         return null
+    }
+
+    /** Primeiro asset `.apk` (case-insensitive) com URL de download. */
+    fun findApkAssetUrl(assets: JSONArray?): String? = findApkAsset(assets)?.url
+
+    /** Normaliza um SHA-256 hexadecimal de 64 dígitos; null se inválido. */
+    fun normalizeSha256(value: String?): String? {
+        val hex = value?.trim()?.lowercase()
+            ?.removePrefix("sha256:")
+            ?: return null
+        return hex.takeIf { it.length == 64 && it.all { ch -> ch in "0123456789abcdef" } }
+    }
+
+    /** Extrai a soma SHA-256 das notas da release (ex.: `SHA-256: <64 hex>`). */
+    fun extractSha256(text: String?): String? {
+        if (text.isNullOrBlank()) return null
+        val match = Regex("(?i)sha-?256[^0-9a-f]{0,24}([0-9a-f]{64})").find(text)
+            ?: return null
+        return normalizeSha256(match.groupValues[1])
     }
 
     /**

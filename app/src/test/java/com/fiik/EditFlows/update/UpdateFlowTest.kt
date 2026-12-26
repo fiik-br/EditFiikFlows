@@ -119,4 +119,28 @@ class UpdateFlowTest {
             )
         )
     }
+
+    @Test
+    fun dontDisturbSuppressesAutomaticOfferAndWhatsNew() {
+        assertEquals(
+            UpdateAction.None,
+            UpdateFlow.resolve(
+                info = info("0.0.7"),
+                localVersion = "0.0.6",
+                lastSeenVersion = "0.0.6",
+                updatedInstall = false,
+                dontDisturb = true
+            )
+        )
+        assertEquals(
+            UpdateAction.None,
+            UpdateFlow.resolve(
+                info = info("0.0.6"),
+                localVersion = "0.0.6",
+                lastSeenVersion = "0.0.5",
+                updatedInstall = true,
+                dontDisturb = true
+            )
+        )
+    }
 }

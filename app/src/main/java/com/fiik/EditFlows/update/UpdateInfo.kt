@@ -8,11 +8,14 @@ package com.fiik.EditFlows.update
  * @property title nome/título da release.
  * @property notes corpo da release (markdown).
  * @property apkUrl URL de download do asset `.apk`, ou null se a release não tiver APK.
+ * @property apkSha256 hash SHA-256 (64 hex) do APK, vindo do `digest` do asset
+ *   ou das notas da release; null quando a release não informa.
  */
 data class UpdateInfo(
     val versionName: String,
     val tagName: String,
     val title: String,
     val notes: String,
-    val apkUrl: String?
+    val apkUrl: String?,
+    val apkSha256: String? = null
 )
