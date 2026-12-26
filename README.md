@@ -47,15 +47,17 @@ O [GitHub Actions](.github/workflows/ci.yml) roda `testDebugUnitTest`, `lintDebu
 
 ## Recursos
 
-- Projetos locais com miniatura, renomear, duplicar, excluir e salvamento automático.
-- Importação de imagens com orientação EXIF e seleção de recorte por pincel para colocar o texto atrás do objeto.
+- Projetos locais com miniatura, renomear, duplicar, excluir, salvamento automático e backup/restauração de todos os projetos em um arquivo `.zip`.
+- Importação de imagens com orientação EXIF e seleção de recorte por pincel (selecionar tudo, inverter, suavizar bordas e limpar) para colocar o texto atrás do objeto.
+- Desfazer e refazer (até 50 passos) para textos, recorte, áudio, efeitos e ajustes.
 - Múltiplos textos com posição, escala e rotação por gestos.
 - Perspectiva 3D: inclinação X/Y, rotação Z, profundidade e ponto de perspectiva.
 - Tipografia: fontes inclusas e do sistema, tamanho, cor (com conta-gotas), alinhamento, negrito, itálico, contorno, sombra, opacidade e espaçamento.
 - Linha do tempo com clipes, keyframes e efeitos: digitação, aparecer, fade in/out, deslizar, zoom/pop e quicada.
 - Música de fundo com waveform, volume e corte de trecho com encaixe.
 - Exportação PNG/JPG na resolução original e vídeo MP4 com áudio (resolução, fps e qualidade configuráveis), com ação para compartilhar a mídia exportada.
-- Atualização in-app pelas releases do GitHub, com notas formatadas e tela de novidades após atualizar.
+- Atualização in-app pelas releases do GitHub, com notas formatadas, verificação SHA-256 do APK baixado, tela de novidades após atualizar e opção “Não perturbe” para silenciar avisos automáticos.
+- Interface em português e inglês, com layouts adaptados para paisagem e tablets.
 - Termos de uso e política de privacidade no primeiro acesso; tela Sobre com versão, links e licença.
 - Sem WebView. A internet é usada apenas para consultar/baixar atualizações e abrir links do Sobre; nenhum dado é coletado.
 
