@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.util.Log
 import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
@@ -18,8 +19,10 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.fiik.EditFlows.about.AboutInfo
@@ -30,6 +33,7 @@ import com.fiik.EditFlows.io.ProjectSummary
 import com.fiik.EditFlows.legal.LegalDocuments
 import com.fiik.EditFlows.legal.TermsAcceptance
 import com.fiik.EditFlows.timeline.TimeFormat
+import com.fiik.EditFlows.update.ApkDownloadResult
 import com.fiik.EditFlows.update.AppUpdater
 import com.fiik.EditFlows.update.ReleaseNotesRenderer
 import com.fiik.EditFlows.update.UpdateAction
@@ -49,6 +53,18 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
     private lateinit var adapter: ProjectAdapter
     private lateinit var binding: ActivityProjectsBinding
 
+    private val createBackup = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) exportBackupTo(uri)
+    }
+
+    private val openBackup = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) restoreBackupFrom(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityProjectsBinding.inflate(layoutInflater)
@@ -56,7 +72,13 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
 
         store = ProjectStore(this)
         adapter = ProjectAdapter(store) { id -> openEditor(id) }
-        binding.projectList.layoutManager = LinearLayoutManager(this)
+        binding.projectList.layoutManager = if (
+            resources.configuration.smallestScreenWidthDp >= 600
+        ) {
+            GridLayoutManager(this, 2)
+        } else {
+            LinearLayoutManager(this)
+        }
         binding.projectList.adapter = adapter
         binding.newProjectButton.setOnClickListener { showNewProjectDialog() }
 
@@ -80,10 +102,38 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_dont_disturb)?.isChecked =
+            UpdateSeenStore.isDontDisturb(this)
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_check_update -> {
                 checkForUpdate(manual = true)
+                true
+            }
+            R.id.action_dont_disturb -> {
+                val enabled = !UpdateSeenStore.isDontDisturb(this)
+                UpdateSeenStore.setDontDisturb(this, enabled)
+                item.isChecked = enabled
+                toast(
+                    if (enabled) R.string.update_dont_disturb_enabled
+                    else R.string.update_dont_disturb_disabled
+                )
+                true
+            }
+            R.id.action_backup_projects -> {
+                if (store.list().isEmpty()) {
+                    toast(R.string.backup_empty)
+                } else {
+                    createBackup.launch(getString(R.string.backup_file_name))
+                }
+                true
+            }
+            R.id.action_restore_projects -> {
+                openBackup.launch(arrayOf("*/*"))
                 true
             }
             R.id.action_terms -> {
@@ -96,6 +146,58 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun exportBackupTo(uri: Uri) {
+        Thread {
+            val result = runCatching {
+                val out = contentResolver.openOutputStream(uri)
+                    ?: error("Sem acesso ao destino do backup")
+                out.use { stream -> store.exportBackup(stream) }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.fold(
+                    onSuccess = { count ->
+                        toast(
+                            if (count > 0) getString(R.string.backup_success, count)
+                            else getString(R.string.backup_empty)
+                        )
+                    },
+                    onFailure = { error ->
+                        Log.e("Text3DEditor", "Falha ao criar backup", error)
+                        toast(R.string.backup_error)
+                    }
+                )
+            }
+        }.start()
+    }
+
+    private fun restoreBackupFrom(uri: Uri) {
+        Thread {
+            val result = runCatching {
+                val input = contentResolver.openInputStream(uri)
+                    ?: error("Sem acesso ao arquivo de backup")
+                input.use { stream -> store.restoreBackup(stream) }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.fold(
+                    onSuccess = { count ->
+                        if (count > 0) {
+                            adapter.submitList(store.list())
+                            toast(getString(R.string.restore_success, count))
+                        } else {
+                            toast(R.string.restore_empty)
+                        }
+                    },
+                    onFailure = { error ->
+                        Log.e("Text3DEditor", "Falha ao restaurar backup", error)
+                        toast(R.string.restore_error)
+                    }
+                )
+            }
+        }.start()
     }
 
     private fun runAutoUpdateCheckOnce() {
@@ -171,7 +273,8 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
             info = info,
             localVersion = localVersion,
             lastSeenVersion = UpdateSeenStore.lastSeenVersion(this),
-            updatedInstall = UpdateFlow.wasUpdatedInstall(this)
+            updatedInstall = UpdateFlow.wasUpdatedInstall(this),
+            dontDisturb = UpdateSeenStore.isDontDisturb(this)
         )
         when (action) {
             is UpdateAction.OfferUpdate -> showUpdateDialog(action.info, localVersion)
@@ -274,6 +377,10 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
         val builder = AlertDialog.Builder(this)
             .setTitle(getString(R.string.update_available_title) + " · " + info.versionName)
             .setNegativeButton(R.string.update_later, null)
+            .setNeutralButton(R.string.update_dont_disturb) { _, _ ->
+                UpdateSeenStore.setDontDisturb(this, true)
+                toast(R.string.update_dont_disturb_enabled)
+            }
         val pad = (24 * resources.displayMetrics.density).toInt()
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -334,14 +441,17 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
 
         Thread {
             val dest = File(cacheDir, "updates/EditFlows-${info.versionName}.apk")
-            val ok = AppUpdater.downloadApk(apkUrl, dest)
+            val result = AppUpdater.downloadVerified(apkUrl, dest, info.apkSha256)
             runOnUiThread {
                 dialog.dismiss()
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (ok) {
-                    AppUpdater.installApk(this, dest)
-                } else {
-                    toast(R.string.update_download_failed)
+                when (result) {
+                    ApkDownloadResult.Success -> AppUpdater.installApk(this, dest)
+                    ApkDownloadResult.ChecksumMismatch ->
+                        toast(R.string.update_checksum_failed)
+                    ApkDownloadResult.MissingChecksum ->
+                        toast(R.string.update_checksum_missing)
+                    ApkDownloadResult.Failed -> toast(R.string.update_download_failed)
                 }
             }
         }.start()

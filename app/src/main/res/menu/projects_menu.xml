@@ -6,6 +6,19 @@
         android:title="@string/check_update"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_dont_disturb"
+        android:title="@string/dont_disturb_menu"
+        android:checkable="true"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_backup_projects"
+        android:title="@string/backup_projects"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_restore_projects"
+        android:title="@string/restore_projects"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_terms"
         android:title="@string/terms_view"
         app:showAsAction="never" />
