@@ -135,6 +135,12 @@ object PcmDecoder {
             val info = MediaCodec.BufferInfo()
             var inputEos = false
             var outputEos = false
+            // Em algumas versões do Android (ex.: API 27) o MediaCodec depois de
+            // um seek devolve PTS deslocado por alguns quadros. Por isso o corte
+            // usa a contagem de quadros a partir do primeiro sample do extractor,
+            // que é confiável em todas as versões.
+            var anchorUs: Long? = null
+            var decodedFrames = 0L
 
             while (!outputEos) {
                 if (!inputEos) {
@@ -149,8 +155,12 @@ object PcmDecoder {
                             )
                             inputEos = true
                         } else {
+                            val sampleTime = extractor.sampleTime
+                            if (anchorUs == null) {
+                                anchorUs = sampleTime.coerceAtLeast(0L)
+                            }
                             codec.queueInputBuffer(
-                                inputIndex, 0, size, extractor.sampleTime, 0
+                                inputIndex, 0, size, sampleTime, 0
                             )
                             extractor.advance()
                         }
@@ -167,51 +177,57 @@ object PcmDecoder {
                     else -> if (outputIndex >= 0) {
                         val buffer = codec.getOutputBuffer(outputIndex)
                             ?: throw IOException("Buffer de saída indisponível")
-                        val presentationUs = info.presentationTimeUs
+                        var reachedEnd = false
                         if (info.size > 0) {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
                             buffer.order(ByteOrder.nativeOrder())
                             val shorts = buffer.asShortBuffer()
                             val basePosition = shorts.position()
-                            val totalFrames = shorts.remaining() / channels
-                            var firstFrame = 0
-                            var frameCount = totalFrames
-                            if (presentationUs < startUs) {
-                                firstFrame = (
-                                    (startUs - presentationUs) * sampleRate / 1_000_000L
-                                    ).toInt().coerceIn(0, totalFrames)
-                            }
-                            if (limitedEnd && presentationUs < endUs) {
-                                val framesBeforeEnd = (
-                                    (endUs - presentationUs) * sampleRate / 1_000_000L
-                                    ).toInt().coerceAtLeast(0)
-                                frameCount = frameCount.coerceAtMost(framesBeforeEnd)
-                            } else if (limitedEnd && presentationUs >= endUs) {
-                                frameCount = 0
-                            }
-                            val sampleCount = (frameCount - firstFrame)
-                                .coerceAtLeast(0) * channels
-                            if (sampleCount > 0) {
-                                shorts.position(basePosition + firstFrame * channels)
-                                val chunk = ShortArray(sampleCount)
-                                shorts.get(chunk)
-                                if (count + chunk.size > collected.size) {
-                                    collected = collected.copyOf(
-                                        maxOf(collected.size * 2, count + chunk.size)
-                                    )
+                            val frameCount = shorts.remaining() / channels
+                            if (frameCount > 0) {
+                                val anchor = anchorUs ?: 0L
+                                val requestedStartFrames = if (startUs > anchor) {
+                                    (startUs - anchor) * sampleRate / 1_000_000L
+                                } else {
+                                    0L
                                 }
-                                System.arraycopy(chunk, 0, collected, count, chunk.size)
-                                count += chunk.size
+                                val requestedEndFrames = if (limitedEnd) {
+                                    ((endUs - anchor).coerceAtLeast(0L) *
+                                        sampleRate / 1_000_000L)
+                                } else {
+                                    Long.MAX_VALUE
+                                }
+                                val bufferStart = decodedFrames
+                                val bufferEnd = bufferStart + frameCount
+                                val keepStart = maxOf(bufferStart, requestedStartFrames)
+                                val keepEnd = minOf(bufferEnd, requestedEndFrames)
+                                if (keepEnd > keepStart) {
+                                    val firstFrame = (keepStart - bufferStart).toInt()
+                                    val framesToCopy = (keepEnd - keepStart).toInt()
+                                    val sampleCount = framesToCopy * channels
+                                    shorts.position(basePosition + firstFrame * channels)
+                                    val chunk = ShortArray(sampleCount)
+                                    shorts.get(chunk)
+                                    if (count + chunk.size > collected.size) {
+                                        collected = collected.copyOf(
+                                            maxOf(collected.size * 2, count + chunk.size)
+                                        )
+                                    }
+                                    System.arraycopy(chunk, 0, collected, count, chunk.size)
+                                    count += chunk.size
+                                }
+                                decodedFrames = bufferEnd
+                                if (limitedEnd && decodedFrames >= requestedEndFrames) {
+                                    reachedEnd = true
+                                }
                             }
                         }
                         codec.releaseOutputBuffer(outputIndex, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                             outputEos = true
                         }
-                        if (limitedEnd && presentationUs >= endUs) {
-                            outputEos = true
-                        }
+                        if (reachedEnd) outputEos = true
                     }
                 }
             }
