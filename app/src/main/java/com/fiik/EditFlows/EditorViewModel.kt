@@ -2,15 +2,22 @@ package com.fiik.EditFlows
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import com.fiik.EditFlows.effects.EffectType
 import com.fiik.EditFlows.audio.AudioTrack
-import android.os.Handler
-import android.os.Looper
+import com.fiik.EditFlows.effects.EffectType
 import com.fiik.EditFlows.io.AudioExporter
 import com.fiik.EditFlows.io.ProjectAudio
 import com.fiik.EditFlows.io.ProjectData
@@ -21,8 +28,12 @@ import com.fiik.EditFlows.io.VideoExportOptions
 import com.fiik.EditFlows.io.VideoExporter
 import com.fiik.EditFlows.model.EditorDocument
 import com.fiik.EditFlows.model.TextLayer
+import com.fiik.EditFlows.model.UndoHistory
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 data class EditorUiState(
     val layers: List<TextLayer> = emptyList(),
@@ -32,9 +43,12 @@ data class EditorUiState(
     val playheadMs: Long = 0L,
     val durationMs: Long = EditorDocument.DEFAULT_DURATION_MS,
     val audio: AudioTrack? = null,
+    val audioPeaks: List<Float> = emptyList(),
     val projectName: String? = null,
     val projectReady: Boolean = false,
     val maskEffectEnabled: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val saveState: ProjectSaveState = ProjectSaveState.Idle
 )
 
@@ -74,6 +88,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var playheadMs = 0L
 
+    private val history = UndoHistory<HistorySnapshot>()
+    private var currentMaskSnapshot: MaskSnapshot? = null
+
     val state: LiveData<EditorUiState> = mutableState
     val videoExport: LiveData<VideoExportState> = mutableVideoState
     var background: Bitmap? = null
@@ -106,12 +123,16 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             maskEffectEnabled = false
             oldMask.takeIf { !it.isRecycled }?.recycle()
         }
+        currentMaskSnapshot = null
+        history.clear()
         markDirty()
         publish()
     }
 
     fun addText() {
+        val before = captureSnapshot()
         if (document.hasImage) document.addLayer()
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -129,6 +150,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             val data = store.load(id) ?: return@executeIo
             val decodedBitmap = store.loadBackground(data)
             val maskBitmap = store.loadMask(data)
+            val maskSnapshot = maskBitmap?.let { encodeMaskSnapshot(it) }
             val audioTrack = data.audio?.let { audio ->
                 AudioTrack(
                     uri = "file://${audio.file}",
@@ -154,8 +176,11 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 background = decodedBitmap
                 mask = maskBitmap
+                currentMaskSnapshot = if (maskBitmap != null) maskSnapshot else null
                 maskEffectEnabled = data.maskEffectEnabled
+                audioPeaks = data.audio?.peaks.orEmpty()
                 playheadMs = data.playheadMs.coerceIn(0L, data.durationMs)
+                history.clear()
                 dirty = false
                 publish(projectReady = true)
             }
@@ -213,11 +238,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         if (current != null && !current.isRecycled &&
             current.width == width && current.height == height
         ) {
+            if (currentMaskSnapshot == null) currentMaskSnapshot = encodeMaskSnapshot(current)
             return current
         }
         current?.takeIf { !it.isRecycled }?.recycle()
         val created = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         mask = created
+        currentMaskSnapshot = encodeMaskSnapshot(created)
         markDirty()
         return created
     }
@@ -225,19 +252,123 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     /** Liga/desliga o efeito "texto atrás do objeto". */
     fun setMaskEffectEnabled(enabled: Boolean) {
         if (maskEffectEnabled == enabled) return
+        val before = captureSnapshot()
         maskEffectEnabled = enabled
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     /** Apaga a seleção (a próxima gravação remove o `mask.png`). */
     fun clearMask() {
+        if (mask == null && !maskEffectEnabled) return
+        val before = captureSnapshot()
         val current = mask
         mask = null
         maskEffectEnabled = false
-        current?.takeIf { !it.isRecycled }?.recycle()
+        currentMaskSnapshot = null
+        recordIfChanged(before)
         markDirty()
         publish()
+        current?.takeIf { !it.isRecycled }?.recycle()
+    }
+
+    /** Inverte a seleção: onde havia máscara fica livre e vice-versa. */
+    fun invertMask() {
+        val width = document.imageWidth
+        val height = document.imageHeight
+        if (width <= 0 || height <= 0) return
+        val before = captureSnapshot()
+        val current = mask?.takeIf {
+            !it.isRecycled && it.width == width && it.height == height
+        }
+        val inverted = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(inverted)
+        canvas.drawColor(Color.WHITE)
+        if (current != null) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            }
+            canvas.drawBitmap(current, 0f, 0f, paint)
+        }
+        mask = inverted
+        currentMaskSnapshot = encodeMaskSnapshot(inverted)
+        recordIfChanged(before)
+        markDirty()
+        publish()
+        if (current != null && current !== inverted && !current.isRecycled) current.recycle()
+    }
+
+    /** Seleciona a imagem inteira para recorte. */
+    fun selectAllMask() {
+        val width = document.imageWidth
+        val height = document.imageHeight
+        if (width <= 0 || height <= 0) return
+        val before = captureSnapshot()
+        val current = mask?.takeIf {
+            !it.isRecycled && it.width == width && it.height == height
+        }
+        val filled = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(filled).drawColor(Color.WHITE)
+        mask = filled
+        currentMaskSnapshot = encodeMaskSnapshot(filled)
+        recordIfChanged(before)
+        markDirty()
+        publish()
+        if (current != null && current !== filled && !current.isRecycled) current.recycle()
+    }
+
+    /**
+     * Suaviza as bordas da seleção com um blur barato (downscale + upscale
+     * com filtro), mantendo o tamanho original da máscara.
+     */
+    fun featherMask() {
+        val width = document.imageWidth
+        val height = document.imageHeight
+        if (width <= 0 || height <= 0) return
+        val current = mask?.takeIf {
+            !it.isRecycled && it.width == width && it.height == height
+        } ?: return
+        val before = captureSnapshot()
+        val maxSide = 256
+        val scale = min(1f, maxSide.toFloat() / maxOf(width, height))
+        val smallWidth = (width * scale).roundToInt().coerceAtLeast(1)
+        val smallHeight = (height * scale).roundToInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(current, smallWidth, smallHeight, true)
+        val softened = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        Canvas(softened).drawBitmap(
+            small,
+            null,
+            RectF(0f, 0f, width.toFloat(), height.toFloat()),
+            paint
+        )
+        if (small !== current && !small.isRecycled) small.recycle()
+        mask = softened
+        currentMaskSnapshot = encodeMaskSnapshot(softened)
+        recordIfChanged(before)
+        markDirty()
+        publish()
+        if (current !== softened && !current.isRecycled) current.recycle()
+    }
+
+    /** Registra o estado anterior a um traço do pincel (chamado no ACTION_DOWN). */
+    fun beginMaskEdit() {
+        val current = mask ?: return
+        if (current.isRecycled) return
+        if (currentMaskSnapshot == null) currentMaskSnapshot = encodeMaskSnapshot(current)
+        history.record(captureSnapshot())
+    }
+
+    /** Atualiza o instantâneo da máscara e persiste após terminar um traço. */
+    fun onMaskStrokeFinished() {
+        val current = mask
+        if (current != null && !current.isRecycled) {
+            currentMaskSnapshot = encodeMaskSnapshot(current)
+        }
+        markDirty()
+        publish()
+        saveNow(force = false)
     }
 
     private var name: String? = null
@@ -297,6 +428,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun updateLayer(id: Long, transform: (TextLayer) -> TextLayer) {
         val layer = document.layer(id) ?: return
+        val before = captureSnapshot()
         val insideClip = playheadMs >= layer.startTimeMs && playheadMs < layer.endTimeMs
         if (layer.hasKeyframes && insideClip) {
             document.update(id) { base ->
@@ -308,6 +440,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             document.update(id, transform)
         }
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -317,31 +450,41 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun renameLayer(id: Long, name: String) {
+        val before = captureSnapshot()
         document.rename(id, name)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun duplicateLayer(id: Long) {
+        val before = captureSnapshot()
         document.duplicate(id)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun deleteLayer(id: Long) {
+        val before = captureSnapshot()
         document.delete(id)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun moveLayer(id: Long, towardTop: Boolean) {
+        val before = captureSnapshot()
         document.move(id, towardTop)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun setLayerVisible(id: Long, visible: Boolean) {
+        val before = captureSnapshot()
         document.setVisible(id, visible)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -354,15 +497,19 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setDuration(newDurationMs: Long) {
+        val before = captureSnapshot()
         if (document.setDuration(newDurationMs)) {
             playheadMs = playheadMs.coerceAtMost(document.durationMs)
+            recordIfChanged(before)
             markDirty()
             publish()
         }
     }
 
     fun updateClip(id: Long, startMs: Long, endMs: Long) {
+        val before = captureSnapshot()
         document.updateClip(id, startMs, endMs)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -371,34 +518,44 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val selected = document.selectedId ?: return false
         val layer = document.layer(selected) ?: return false
         if (playheadMs < layer.startTimeMs || playheadMs > layer.endTimeMs) return false
+        val before = captureSnapshot()
         document.addKeyframe(selected, playheadMs)
+        recordIfChanged(before)
         markDirty()
         publish()
         return true
     }
 
     fun removeKeyframe(id: Long, timeMs: Long): Boolean {
+        val before = captureSnapshot()
         val removed = document.removeKeyframe(id, timeMs)
         if (removed) {
+            recordIfChanged(before)
             markDirty()
             publish()
         }
         return removed
     }
 
-    fun setAudio(track: AudioTrack) {
+    fun setAudio(track: AudioTrack, peaks: List<Float> = emptyList()) {
+        val before = captureSnapshot()
         document.setAudio(track)
+        audioPeaks = peaks
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun updateAudio(transform: (AudioTrack) -> AudioTrack) {
+        val before = captureSnapshot()
         document.updateAudio(transform)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun rippleDelete(startMs: Long, endMs: Long): Boolean {
+        val before = captureSnapshot()
         if (!document.rippleDelete(startMs, endMs)) return false
         val cutDuration = endMs - startMs
         playheadMs = when {
@@ -406,13 +563,17 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             playheadMs > startMs -> startMs
             else -> playheadMs
         }.coerceIn(0L, document.durationMs)
+        recordIfChanged(before)
         markDirty()
         publish()
         return true
     }
 
     fun clearAudio() {
+        val before = captureSnapshot()
         document.clearAudio()
+        audioPeaks = emptyList()
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -420,25 +581,31 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     fun addEffect(type: EffectType) {
         val selected = document.selectedId ?: return
         val layer = document.layer(selected) ?: return
+        val before = captureSnapshot()
         val start = playheadMs.coerceIn(layer.startTimeMs, layer.endTimeMs)
         val duration = (layer.endTimeMs - start).coerceAtLeast(TextLayer.MIN_EFFECT_MS)
         document.addEffect(selected, type, start, duration)
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun removeEffect(effectId: Long) {
+        val before = captureSnapshot()
         document.selectedId?.let { document.removeEffect(it, effectId) }
+        recordIfChanged(before)
         markDirty()
         publish()
     }
 
     fun updateEffect(effectId: Long, startMs: Long, durationMs: Long) {
+        val before = captureSnapshot()
         document.selectedId?.let { selected ->
             document.updateEffect(selected, effectId) { effect ->
                 effect.copy(startMs = startMs, durationMs = durationMs)
             }
         }
+        recordIfChanged(before)
         markDirty()
         publish()
     }
@@ -456,6 +623,82 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun exportSnapshot(): List<TextLayer> = document.snapshot()
+
+    /** --- Desfazer / refazer --- */
+
+    fun canUndo(): Boolean = history.canUndo
+
+    fun canRedo(): Boolean = history.canRedo
+
+    fun undo(): Boolean {
+        val previous = history.undo(captureSnapshot()) ?: return false
+        restoreHistorySnapshot(previous)
+        return true
+    }
+
+    fun redo(): Boolean {
+        val next = history.redo(captureSnapshot()) ?: return false
+        restoreHistorySnapshot(next)
+        return true
+    }
+
+    private fun restoreHistorySnapshot(snapshot: HistorySnapshot) {
+        document.restoreHistory(
+            layers = snapshot.layers,
+            durationMs = snapshot.durationMs,
+            audio = snapshot.audio,
+            selectedId = snapshot.selectedId,
+            nextId = snapshot.nextId
+        )
+        audioPeaks = snapshot.audioPeaks
+        playheadMs = snapshot.playheadMs.coerceIn(0L, document.durationMs)
+        restoreMask(snapshot.maskSnapshot, snapshot.maskEffectEnabled)
+        dirty = true
+        publish()
+    }
+
+    private fun restoreMask(snapshot: MaskSnapshot?, effectEnabled: Boolean) {
+        maskEffectEnabled = effectEnabled
+        if (snapshot == null) {
+            mask = null
+            currentMaskSnapshot = null
+            return
+        }
+        val decoded = try {
+            BitmapFactory.decodeByteArray(
+                snapshot.png,
+                0,
+                snapshot.png.size,
+                BitmapFactory.Options().apply { inScaled = false }
+            )
+        } catch (_: Exception) {
+            null
+        }
+        if (decoded == null) {
+            mask = null
+            currentMaskSnapshot = null
+            maskEffectEnabled = false
+        } else {
+            mask = decoded
+            currentMaskSnapshot = snapshot
+        }
+    }
+
+    private fun captureSnapshot(): HistorySnapshot = HistorySnapshot(
+        layers = document.snapshot(),
+        durationMs = document.durationMs,
+        audio = document.audio,
+        selectedId = document.selectedId,
+        nextId = document.nextIdSnapshot(),
+        playheadMs = playheadMs,
+        audioPeaks = audioPeaks,
+        maskSnapshot = currentMaskSnapshot,
+        maskEffectEnabled = maskEffectEnabled
+    )
+
+    private fun recordIfChanged(before: HistorySnapshot) {
+        if (captureSnapshot() != before) history.record(before)
+    }
 
     fun setBusy(busy: Boolean) {
         publish(busy = busy)
@@ -551,10 +794,42 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             playheadMs = playheadMs,
             durationMs = document.durationMs,
             audio = document.audio,
+            audioPeaks = audioPeaks,
             projectName = name,
             projectReady = projectReady,
             maskEffectEnabled = maskEffectEnabled,
+            canUndo = history.canUndo,
+            canRedo = history.canRedo,
             saveState = saveState
         )
+    }
+
+    private class MaskSnapshot(
+        val png: ByteArray,
+        val width: Int,
+        val height: Int
+    )
+
+    private data class HistorySnapshot(
+        val layers: List<TextLayer>,
+        val durationMs: Long,
+        val audio: AudioTrack?,
+        val selectedId: Long?,
+        val nextId: Long,
+        val playheadMs: Long,
+        val audioPeaks: List<Float>,
+        val maskSnapshot: MaskSnapshot?,
+        val maskEffectEnabled: Boolean
+    )
+
+    private fun encodeMaskSnapshot(bitmap: Bitmap): MaskSnapshot? {
+        if (bitmap.isRecycled) return null
+        return try {
+            val out = ByteArrayOutputStream()
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
+            MaskSnapshot(out.toByteArray(), bitmap.width, bitmap.height)
+        } catch (_: Exception) {
+            null
+        }
     }
 }

@@ -62,6 +62,29 @@ class EditorDocument {
         nextId = 1L
     }
 
+    /** Identificador que será usado pela próxima camada criada (para o histórico). */
+    fun nextIdSnapshot(): Long = nextId
+
+    /**
+     * Restaura exatamente um estado guardado no histórico, preservando o
+     * contador de IDs para não reutilizar identificadores de camadas passadas.
+     */
+    fun restoreHistory(
+        layers: List<TextLayer>,
+        durationMs: Long,
+        audio: AudioTrack?,
+        selectedId: Long?,
+        nextId: Long
+    ) {
+        this.durationMs = durationMs.coerceIn(MIN_DURATION_MS, MAX_DURATION_MS)
+        this.audio = audio
+        this.selectedId = if (layers.none { it.id == selectedId }) null else selectedId
+        mutableLayers.clear()
+        mutableLayers.addAll(layers)
+        val minimumNext = (layers.maxOfOrNull { it.id } ?: 0L) + 1L
+        this.nextId = maxOf(nextId, minimumNext)
+    }
+
     fun addLayer(): TextLayer {
         check(hasImage) { "Import an image first" }
         val layer = TextLayer.create(nextId++, imageWidth, imageHeight, durationMs)
