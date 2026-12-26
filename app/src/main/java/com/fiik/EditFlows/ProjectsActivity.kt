@@ -477,6 +477,17 @@ class ProjectAdapter(
             0L
         )
         holder.binding.projectDuration.text = TimeFormat.clock(project.durationMs)
+        val thumbnail = store.thumbnailFile(project)?.let(::decodeThumbnail)
+        if (thumbnail != null) {
+            holder.binding.projectThumbnail.setImageBitmap(thumbnail)
+        } else {
+            holder.binding.projectThumbnail.setImageResource(R.drawable.ic_add)
+        }
+    }
+
+    private fun decodeThumbnail(file: File): android.graphics.Bitmap? {
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+        return android.graphics.BitmapFactory.decodeFile(file.absolutePath, options)
     }
 
     override fun getItemCount(): Int = projects.size
