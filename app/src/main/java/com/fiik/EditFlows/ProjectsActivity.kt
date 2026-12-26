@@ -2,6 +2,9 @@ package com.fiik.EditFlows
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.util.TypedValue
@@ -16,8 +19,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.fiik.EditFlows.about.AboutInfo
 import com.fiik.EditFlows.databinding.ActivityProjectsBinding
 import com.fiik.EditFlows.databinding.ItemProjectBinding
 import com.fiik.EditFlows.io.ProjectStore
@@ -27,8 +32,11 @@ import com.fiik.EditFlows.legal.TermsAcceptance
 import com.fiik.EditFlows.timeline.TimeFormat
 import com.fiik.EditFlows.update.AppUpdater
 import com.fiik.EditFlows.update.ReleaseNotesRenderer
+import com.fiik.EditFlows.update.UpdateAction
 import com.fiik.EditFlows.update.UpdateChecker
+import com.fiik.EditFlows.update.UpdateFlow
 import com.fiik.EditFlows.update.UpdateInfo
+import com.fiik.EditFlows.update.UpdateSeenStore
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.io.File
 
@@ -82,6 +90,10 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
                 showLegalDocumentsDialog()
                 true
             }
+            R.id.action_about -> {
+                showAboutDialog()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -118,11 +130,14 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
             .show()
     }
 
-    private fun buildLegalScrollView(): ScrollView {
+    private fun buildLegalScrollView(): ScrollView =
+        buildTextScrollView(LegalDocuments.combined(this))
+
+    private fun buildTextScrollView(markdown: String): ScrollView {
         val pad = (24 * resources.displayMetrics.density).toInt()
         val maxHeight = (resources.displayMetrics.heightPixels * 0.5f).toInt().coerceAtLeast(1)
         val text = TextView(this).apply {
-            text = ReleaseNotesRenderer.render(this@ProjectsActivity, LegalDocuments.combined(this@ProjectsActivity))
+            text = ReleaseNotesRenderer.render(this@ProjectsActivity, markdown)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setLineSpacing(0f, 1.15f)
             setPadding(pad, pad / 2, pad, pad / 2)
@@ -142,17 +157,111 @@ class ProjectsActivity : androidx.appcompat.app.AppCompatActivity() {
             val info = UpdateChecker.fetchLatest()
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                when {
-                    info == null -> {
-                        if (manual) toast(R.string.update_check_failed)
-                    }
-                    UpdateChecker.isNewer(info.versionName, localVersion) -> {
-                        showUpdateDialog(info, localVersion)
-                    }
-                    manual -> toast(getString(R.string.update_up_to_date, localVersion))
+                if (manual) {
+                    handleManualUpdateResult(info, localVersion)
+                } else {
+                    handleAutoUpdateResult(info, localVersion)
                 }
             }
         }.start()
+    }
+
+    private fun handleAutoUpdateResult(info: UpdateInfo?, localVersion: String) {
+        val action = UpdateFlow.resolve(
+            info = info,
+            localVersion = localVersion,
+            lastSeenVersion = UpdateSeenStore.lastSeenVersion(this),
+            updatedInstall = UpdateFlow.wasUpdatedInstall(this)
+        )
+        when (action) {
+            is UpdateAction.OfferUpdate -> showUpdateDialog(action.info, localVersion)
+            is UpdateAction.ShowWhatsNew -> {
+                UpdateSeenStore.markSeen(this, localVersion)
+                showWhatsNewDialog(action.info)
+            }
+            UpdateAction.MarkSeen -> UpdateSeenStore.markSeen(this, localVersion)
+            UpdateAction.None -> Unit
+        }
+    }
+
+    private fun handleManualUpdateResult(info: UpdateInfo?, localVersion: String) {
+        when {
+            info == null -> toast(R.string.update_check_failed)
+            UpdateChecker.isNewer(info.versionName, localVersion) -> {
+                showUpdateDialog(info, localVersion)
+            }
+            else -> toast(getString(R.string.update_up_to_date, localVersion))
+        }
+    }
+
+    private fun showWhatsNewDialog(info: UpdateInfo) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.whats_new_title, info.versionName))
+            .setView(buildTextScrollView(info.notes))
+            .setPositiveButton(R.string.whats_new_ok, null)
+            .show()
+    }
+
+    private fun showAboutDialog() {
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        fun addText(
+            text: CharSequence,
+            sizeSp: Float,
+            colorRes: Int,
+            topPad: Int,
+            bold: Boolean = false
+        ) {
+            content.addView(TextView(this).apply {
+                this.text = text
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+                setTextColor(ContextCompat.getColor(this@ProjectsActivity, colorRes))
+                setPadding(0, topPad, 0, 0)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+            })
+        }
+        fun addLink(labelRes: Int, url: String) {
+            content.addView(TextView(this).apply {
+                text = getString(labelRes)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextColor(ContextCompat.getColor(this@ProjectsActivity, R.color.primary))
+                paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                setPadding(0, (pad * 2 / 3), 0, 0)
+                setOnClickListener { openExternalLink(url) }
+            })
+        }
+        addText(getString(R.string.app_name), 20f, R.color.text_primary, 0, bold = true)
+        addText(
+            getString(
+                R.string.about_version,
+                AboutInfo.versionLabel(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+            ),
+            14f,
+            R.color.text_secondary,
+            pad / 4
+        )
+        addText(getString(R.string.about_description), 14f, R.color.text_primary, pad / 2)
+        addText(getString(R.string.about_license_note), 13f, R.color.text_secondary, pad / 2)
+        addLink(R.string.about_repository, AboutInfo.REPOSITORY_URL)
+        addLink(R.string.about_issues, AboutInfo.ISSUES_URL)
+        addLink(R.string.about_license, AboutInfo.LICENSE_URL)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.about_dialog_title)
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton(R.string.terms_close, null)
+            .show()
+    }
+
+    private fun openExternalLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (error: Exception) {
+            toast(R.string.about_open_error)
+        }
     }
 
     private fun showUpdateDialog(info: UpdateInfo, localVersion: String) {

@@ -187,6 +187,18 @@
     <string name="update_install_permission">Preciso da permissão para instalar apps. Ative e tente de novo.</string>
     <string name="update_download">Baixar e instalar</string>
     <string name="update_later">Agora não</string>
+    <string name="whats_new_title">Novidades da versão %1$s</string>
+    <string name="whats_new_ok">Entendi</string>
+
+    <string name="about_title">Sobre</string>
+    <string name="about_dialog_title">Sobre o Text3D Editor</string>
+    <string name="about_version">Versão %1$s</string>
+    <string name="about_description">Editor Android nativo de textos 3D sobre imagens e vídeos. Seus projetos ficam somente neste aparelho.</string>
+    <string name="about_license_note">Software livre sob a GNU General Public License v3.0.</string>
+    <string name="about_repository">Repositório no GitHub</string>
+    <string name="about_issues">Relatar um problema</string>
+    <string name="about_license">Licença GPLv3</string>
+    <string name="about_open_error">Não foi possível abrir o link.</string>
 
     <string name="terms_title">Termos de Uso e Privacidade</string>
     <string name="terms_accept">Aceitar e continuar</string>
