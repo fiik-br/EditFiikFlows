@@ -1,6 +1,13 @@
 # Text3D Editor
 
-Editor Android offline de textos sobre imagens, com camadas independentes e perspectiva 3D usando `Canvas`, `Camera` e `Matrix`.
+[![CI](https://github.com/fiik-br/EditFiikFlows/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fiik-br/EditFiikFlows/actions/workflows/ci.yml)
+
+Editor Android nativo (Kotlin + XML, sem WebView) de textos 3D sobre imagens e vídeos. Os projetos ficam salvos apenas no aparelho, com salvamento automático.
+
+<p align="center">
+  <img src="screenshots/projetos.jpg" width="300" alt="Lista de projetos com miniaturas" />
+  <img src="screenshots/editor.jpg" width="300" alt="Editor com texto em perspectiva 3D" />
+</p>
 
 ## Requisitos
 
@@ -19,6 +26,14 @@ Abra esta pasta raiz no AndroidIDE e execute a variante `debug`, ou use:
 
 O APK é gerado em `app/build/outputs/apk/debug/app-debug.apk`.
 
+Para gerar o release assinado, copie `keystore.properties.template` para `keystore.properties`, preencha os dados do keystore e rode:
+
+```bash
+./gradlew assembleRelease
+```
+
+Sem `keystore.properties`, o Gradle gera um APK release não assinado.
+
 ## Testes
 
 ```bash
@@ -28,12 +43,30 @@ O APK é gerado em `app/build/outputs/apk/debug/app-debug.apk`.
 
 O segundo comando exige emulador ou dispositivo conectado. Os testes Android usam `ContentResolver`, `Camera`, `Matrix` e `MediaStore` reais.
 
+O [GitHub Actions](.github/workflows/ci.yml) roda `testDebugUnitTest`, `lintDebug` e `assembleDebug` a cada push e pull request na branch `main`.
+
 ## Recursos
 
-- Importação pelo seletor do sistema, com orientação EXIF.
+- Projetos locais com miniatura, renomear, duplicar, excluir e salvamento automático.
+- Importação de imagens com orientação EXIF e seleção de recorte por pincel para colocar o texto atrás do objeto.
 - Múltiplos textos com posição, escala e rotação por gestos.
-- Inclinação X/Y, rotação Z, profundidade e perspectiva ajustáveis.
-- Fonte, tamanho, cor, alinhamento, negrito, itálico, contorno, sombra, opacidade e espaçamento.
-- Linha do tempo para selecionar, renomear, duplicar, excluir, reordenar e ocultar camadas.
-- Exportação PNG/JPG na resolução original para `Pictures/Text3D Editor`.
-- Sem WebView, serviços remotos ou permissão de internet.
+- Perspectiva 3D: inclinação X/Y, rotação Z, profundidade e ponto de perspectiva.
+- Tipografia: fontes inclusas e do sistema, tamanho, cor (com conta-gotas), alinhamento, negrito, itálico, contorno, sombra, opacidade e espaçamento.
+- Linha do tempo com clipes, keyframes e efeitos: digitação, aparecer, fade in/out, deslizar, zoom/pop e quicada.
+- Música de fundo com waveform, volume e corte de trecho com encaixe.
+- Exportação PNG/JPG na resolução original e vídeo MP4 com áudio (resolução, fps e qualidade configuráveis), com ação para compartilhar a mídia exportada.
+- Atualização in-app pelas releases do GitHub, com notas formatadas e tela de novidades após atualizar.
+- Termos de uso e política de privacidade no primeiro acesso; tela Sobre com versão, links e licença.
+- Sem WebView. A internet é usada apenas para consultar/baixar atualizações e abrir links do Sobre; nenhum dado é coletado.
+
+## Privacidade
+
+Imagens, áudios, máscaras e projetos ficam somente na pasta privada do app no aparelho. O app não tem contas, anúncios nem analytics. A permissão de internet serve para verificar e baixar atualizações do GitHub e para abrir os links externos da tela Sobre quando você toca neles.
+
+## Releases
+
+Os APKs assinados ficam na página de [Releases](https://github.com/fiik-br/EditFiikFlows/releases). A partir da 0.0.3, o próprio app também verifica e instala as atualizações.
+
+## Licença
+
+Distribuído sob a [GNU General Public License v3.0](LICENSE).
