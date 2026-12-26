@@ -2,6 +2,8 @@ package com.fiik.EditFlows.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Parcelable
+import android.util.SparseArray
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,5 +58,19 @@ class TimelineExpandTest {
         val view2 = newView()
         view2.restoreExpandedState(state)
         assertEquals(true, view2.isExpanded())
+    }
+
+    @Test
+    fun `hierarchyRestoreOfExpandedStateKeepsSuperState`() {
+        val view = newView().apply {
+            id = 4242
+            setExpanded(true)
+        }
+        val saved = SparseArray<Parcelable>()
+        view.saveHierarchyState(saved)
+
+        val restored = newView().apply { id = 4242 }
+        restored.restoreHierarchyState(saved)
+        assertTrue(restored.isExpanded())
     }
 }

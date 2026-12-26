@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Parcel
+import android.os.Parcelable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -252,35 +254,47 @@ class TimelineView @JvmOverloads constructor(
 
     fun isExpanded(): Boolean = expanded
 
-    fun saveExpandedState(): android.os.Parcelable? = onSaveInstanceState()
+    fun saveExpandedState(): Parcelable? = onSaveInstanceState()
 
-    fun restoreExpandedState(state: android.os.Parcelable?) = onRestoreInstanceState(state)
+    fun restoreExpandedState(state: Parcelable?) = onRestoreInstanceState(state)
 
-    override fun onSaveInstanceState(): android.os.Parcelable? {
-        super.onSaveInstanceState()
-        return ExpandedState(expanded)
+    override fun onSaveInstanceState(): Parcelable {
+        return ExpandedState(super.onSaveInstanceState(), expanded)
     }
 
-    override fun onRestoreInstanceState(state: android.os.Parcelable?) {
-        if (state is ExpandedState) {
-            setExpanded(state.expanded)
-        } else {
+    override fun onRestoreInstanceState(state: Parcelable?) {
+        if (state !is ExpandedState) {
             super.onRestoreInstanceState(state)
+            return
         }
+        super.onRestoreInstanceState(state.superState)
+        setExpanded(state.expanded)
     }
 
-    data class ExpandedState(val expanded: Boolean) : android.os.Parcelable {
-        constructor(parcel: android.os.Parcel) : this(parcel.readByte() == 1.toByte())
-        override fun describeContents(): Int = 0
-        override fun writeToParcel(dest: android.os.Parcel, flags: Int) {
-            dest.writeByte(if (expanded) 1 else 0)
+    class ExpandedState : BaseSavedState {
+        val expanded: Boolean
+
+        constructor(superState: Parcelable?, expanded: Boolean) : super(superState) {
+            this.expanded = expanded
         }
-        @JvmField
-        val CREATOR: android.os.Parcelable.Creator<ExpandedState> =
-            object : android.os.Parcelable.Creator<ExpandedState> {
-                override fun createFromParcel(parcel: android.os.Parcel): ExpandedState = ExpandedState(parcel)
-                override fun newArray(size: Int): Array<ExpandedState?> = arrayOfNulls(size)
-            }
+
+        private constructor(source: Parcel) : super(source) {
+            expanded = source.readInt() != 0
+        }
+
+        override fun writeToParcel(out: Parcel, flags: Int) {
+            super.writeToParcel(out, flags)
+            out.writeInt(if (expanded) 1 else 0)
+        }
+
+        companion object {
+            @JvmField
+            val CREATOR: Parcelable.Creator<ExpandedState> =
+                object : Parcelable.Creator<ExpandedState> {
+                    override fun createFromParcel(source: Parcel): ExpandedState = ExpandedState(source)
+                    override fun newArray(size: Int): Array<ExpandedState?> = arrayOfNulls(size)
+                }
+        }
     }
 
     fun setContent(
